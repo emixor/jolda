@@ -6,7 +6,8 @@
  * Не телеметрия — сводка по открытым сообщениям и слово водителей.
  */
 import * as React from "react";
-import { CORRIDORS, ASSUMPTIONS, formatKzt } from "@/engine";
+import { CORRIDORS, ASSUMPTIONS, formatKzt, FX_FALLBACK_USD_KZT } from "@/engine";
+import { useLiveFx } from "@/lib/use-live-fx";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { RawSourceChip, SectionTitle } from "./bits";
@@ -115,6 +116,9 @@ export function WeatherStrip() {
         </Button>
       </div>
 
+      {/* Живой курс НБК: одна строка правды против допущения 453 */}
+      <LiveFxLine />
+
       {/* Лента отчётов людей: имя, часы, время — как обещал тост */}
       {reports.length > 0 && (
         <div className="mt-2 bg-paper-deep/40 border border-line rounded-jolda px-3 py-2">
@@ -181,6 +185,55 @@ function PostCard({
           {sub} <RawSourceChip sourceId={sourceId} text={sourceText} />
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Живая строка курса: НБК против допущения. Фолбэк честно помечен —
+ * это не биржа, это курс-допущение с датой. Дрейф — против заморозки
+ * обещаний (±2%), не против «настроения».
+ */
+function LiveFxLine() {
+  const { live, loading } = useLiveFx();
+  if (loading) {
+    return (
+      <div className="mt-2 bg-paper-deep/40 border border-line rounded-jolda px-3 py-2 text-[11px] text-ink-soft">
+        Курс НБК — спрашиваю…
+      </div>
+    );
+  }
+  const isNbk = live?.source === "nbk";
+  const drift =
+    live && FX_FALLBACK_USD_KZT > 0
+      ? ((live.usdKzt - FX_FALLBACK_USD_KZT) / FX_FALLBACK_USD_KZT) * 100
+      : 0;
+  const driftTxt = `${drift > 0 ? "+" : ""}${drift.toFixed(1).replace(".", ",")}%`;
+  return (
+    <div className="mt-2 bg-paper-deep/40 border border-line rounded-jolda px-3 py-2">
+      <p className="text-[10px] uppercase tracking-wide text-ink-soft font-bold flex items-center gap-1.5">
+        Курс USD/KZT · {isNbk ? "НБК сегодня" : "допущение"}
+      </p>
+      <p className="text-[11px] leading-snug mt-0.5">
+        <span className="font-semibold tnum text-ink">
+          {live ? live.usdKzt.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) : "453"} ₸/USD
+        </span>{" "}
+        {isNbk ? (
+          <>
+            · {driftTxt} к допущению {FX_FALLBACK_USD_KZT} ·{" "}
+            <span className="text-good font-semibold">живая лента НБК</span>
+          </>
+        ) : (
+          <span className="text-ink-soft">
+            · НБК не отвечает — это курс-допущение с датой, не биржа
+          </span>
+        )}{" "}
+        <RawSourceChip sourceId="nbk-rates" text={isNbk ? "RSS НБК" : "допущение"} />
+      </p>
+      <p className="mt-1 text-[10px] text-ink-soft/80">
+        Допущение в расчёте: {FX_FALLBACK_USD_KZT} ₸/USD. Заморозка обещания берёт
+        курс на дату — живая лента показывает дрейф, а не переписывает полку.
+      </p>
     </div>
   );
 }

@@ -16,6 +16,8 @@ import type { PromiseRecord } from "@/engine/types";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle } from "./bits";
+import { FxGuardBlock } from "./fx-guard-block";
+import { LedgerStrip } from "./ledger-strip";
 import { Button } from "@/components/ui/button";
 import { Trash2, FileSearch, Check, Download, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -116,6 +118,7 @@ export function ArchiveView() {
       >
         {c.archive.title}
       </SectionTitle>
+      <LedgerStrip promises={promises} />
       <ul className="space-y-2">
         {promises.map((p) => (
           <li
@@ -231,6 +234,7 @@ function DriftMonitor({ promise }: { promise: PromiseRecord }) {
       {open && (
         <div className="mt-2 rise-in">
           <p className="text-[11px] leading-relaxed">{replay.sentenceRu}</p>
+          <FxGuardBlock record={promise} />
           <p className="text-[10px] uppercase tracking-wide text-ink-soft mt-2 mb-1 font-semibold">
             {c.drift.lines}
           </p>

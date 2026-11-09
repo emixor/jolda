@@ -14,6 +14,7 @@ import { Composer } from "./composer";
 import { ForkPanel } from "./fork-panel";
 import { RouteCards } from "./route-cards";
 import { PreflightPanel } from "./preflight-panel";
+import { DriverCard } from "./driver-card";
 import { PromiseCard } from "./promise-card";
 import { PulsePanel } from "./pulse-panel";
 import { WhatIfPanel } from "./whatif-panel";
@@ -47,6 +48,7 @@ export function DeskView() {
         <div id="preflight-panel" className="scroll-mt-24">
           <PreflightPanel shipment={shipment} />
         </div>
+        <DriverCard shipment={shipment} winner={winner} />
         <VoiPanel shipment={shipment} />
         <WhatIfPanel shipment={shipment} />
       </div>

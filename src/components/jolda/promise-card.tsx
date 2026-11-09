@@ -19,6 +19,7 @@ import type { LandedResult, PromiseRecord } from "@/engine/types";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle, Kzt } from "./bits";
+import { FxGuardBlock } from "./fx-guard-block";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -247,6 +248,7 @@ export function PromiseCard({
                     {c.promise.priceChanged}
                   </p>
                 )}
+                <FxGuardBlock record={record} />
               </div>
             </div>
           )}

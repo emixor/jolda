@@ -30,7 +30,7 @@ export function BandCard({ shipment, landed }: { shipment: Shipment; landed: Lan
   const winner = landed.quotes.find((q) => q.isWinner) ?? landed.quotes[0];
   const winnerRouteId = winner?.routeId;
   const band = React.useMemo(
-    () => (winner?.applicable && winnerRouteId ? monteCarloShelf(shipment, winnerRouteId, overrides, { runs: 800 }) : null),
+    () => (winner?.applicable && winnerRouteId ? monteCarloShelf(shipment, winnerRouteId, overrides) : null),
     [shipment, winnerRouteId, winner?.applicable, overrides],
   );
 
