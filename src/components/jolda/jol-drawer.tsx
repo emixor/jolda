@@ -122,6 +122,25 @@ export function JolDrawer() {
   const [busy, setBusy] = React.useState(false);
   const endRef = React.useRef<HTMLDivElement>(null);
 
+  // Плавающая кнопка уступает дорогу чтению: скролл вниз — прячется,
+  // скролл вверх или верх страницы — возвращается. Внизу страницы — на месте:
+  // там её ждут (подвал уже имеет правый отступ под неё).
+  const [fabAway, setFabAway] = React.useState(false);
+  React.useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastY;
+      if (Math.abs(delta) > 6) {
+        const nearBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
+        setFabAway(delta > 0 && y > 120 && !nearBottom);
+        lastY = y;
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   React.useEffect(() => {
     if (open && messages.length === 0) {
       setMessages([{ role: "assistant", text: c.jol.greeting }]);
@@ -167,14 +186,16 @@ export function JolDrawer() {
 
   return (
     <>
-      {/* Кнопка вызова — со словом, не голая буква; не наезжает на подвал */}
+      {/* Кнопка вызова — со словом, не голая буква; не наезжает на подвал.
+          При скролле вниз уступает контенту (fabAway), вверх — возвращается. */}
       <button
         type="button"
         onClick={() => toggleJol(true)}
         aria-label={c.jol.title}
         className={cn(
           "fixed bottom-safe right-4 z-40 h-12 px-5 rounded-full bg-ink text-paper shadow-lg",
-          "flex items-center justify-center gap-2 hover:bg-ink/90 transition-transform hover:scale-105",
+          "flex items-center justify-center gap-2 hover:bg-ink/90 transition-all duration-300 hover:scale-105",
+          fabAway && "translate-y-20 opacity-0 pointer-events-none",
           open && "hidden",
         )}
       >

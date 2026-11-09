@@ -52,6 +52,11 @@ export function DeskView() {
   const headroomPct =
     ceiling != null && ceiling > 0 ? ((ceiling - winner.suggestedPrice) / ceiling) * 100 : null;
 
+  // Подпись маршрута под полосой цены: на узких карточках — без скобок,
+  // чтобы не резать строку посреди слова (эллипсис выглядит как брак).
+  const routeName = getRoute(winner.routeId)?.nameRu ?? "";
+  const routeShort = routeName.split(" (")[0];
+
   return (
     <div>
       {/* Интро кейса: компактный контекст, не баннер */}
@@ -157,7 +162,7 @@ export function DeskView() {
 
               {/* Полоска «цена против потолка» — глазом, без калькулятора */}
               {ceiling != null && ceiling > 0 && (
-                <div className="mt-3 max-w-md" aria-hidden>
+                <div className="@container mt-3 max-w-md" aria-hidden>
                   <div className="h-1.5 rounded-full bg-paper/20 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-saffron"
@@ -166,10 +171,13 @@ export function DeskView() {
                       }}
                     />
                   </div>
-                  <div className="flex justify-between text-[11px] text-paper/60 mt-1 tnum">
-                    <span>{formatKzt(winner.suggestedPrice)}</span>
-                    <span className="text-paper/40">{getRoute(winner.routeId)?.nameRu}</span>
-                    <span>{formatKzt(ceiling)}</span>
+                  <div className="flex items-baseline justify-between gap-x-3 text-[11px] text-paper/60 mt-1 tnum">
+                    <span className="whitespace-nowrap">{formatKzt(winner.suggestedPrice)}</span>
+                    <span className="min-w-0 truncate text-center text-paper/40">
+                      <span className="@min-[420px]:hidden">{routeShort}</span>
+                      <span className="hidden @min-[420px]:inline">{routeName}</span>
+                    </span>
+                    <span className="whitespace-nowrap">{formatKzt(ceiling)}</span>
                   </div>
                 </div>
               )}

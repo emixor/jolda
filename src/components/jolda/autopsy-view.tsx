@@ -168,7 +168,7 @@ export function AutopsyView() {
                 id="invoice-text"
                 value={invoiceText}
                 onChange={(e) => setInvoiceText(e.target.value)}
-                className="bg-background border-input min-h-56 text-[13px] tnum leading-relaxed font-mono"
+                className="bg-background border-input min-h-56 text-[13px] tnum leading-relaxed font-mono resize-none"
               />
               <div className="flex flex-wrap gap-1.5">
                 {INVOICES.invoices.map((inv) => (

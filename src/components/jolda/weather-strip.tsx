@@ -190,7 +190,7 @@ function PostCard({
           className={`w-2.5 h-2.5 rounded-full shrink-0 ${STRAIN_DOT[strainKey] ?? "bg-ink-soft"}`}
           aria-hidden
         />
-        <p className="text-[13px] font-semibold truncate">{name}</p>
+        <p className="text-[13px] font-semibold leading-snug">{name}</p>
       </div>
       <p className="text-xs text-ink-soft leading-snug">{strainLabel}</p>
       <p className="text-lg font-bold tnum leading-tight mt-0.5">{main}</p>

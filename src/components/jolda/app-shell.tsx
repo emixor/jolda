@@ -47,6 +47,20 @@ export function AppShell() {
   const [shared, setShared] = React.useState<{ view: PromiseClientView; text: string } | null>(null);
   const [sharedOpen, setSharedOpen] = React.useState(false);
 
+  // Правый фейд навигации: подсказка, что вкладки скроллятся (мобайл).
+  const navRef = React.useRef<HTMLElement | null>(null);
+  const [navFade, setNavFade] = React.useState(false);
+  const updateNavFade = React.useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    setNavFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  }, []);
+  React.useEffect(() => {
+    updateNavFade();
+    window.addEventListener("resize", updateNavFade);
+    return () => window.removeEventListener("resize", updateNavFade);
+  }, [updateNavFade]);
+
   // ?promise=ID — расшаренное обещание (клиентское лицо, только чтение)
   React.useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -97,49 +111,62 @@ export function AppShell() {
               {c.tagline}
             </span>
 
-            <nav
-              className="ml-auto flex items-center gap-0.5 min-w-0 overflow-x-auto jolda-scroll -mx-1 px-1"
-              aria-label={c.shell.navLabel}
-            >
-              {NAV.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => setView(n.id)}
-                  className={cn(
-                    "px-2.5 sm:px-3 h-9 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors",
-                    view === n.id
-                      ? "bg-ink text-paper"
-                      : "hover:bg-accent text-ink-soft hover:text-ink",
-                  )}
-                  aria-current={view === n.id ? "page" : undefined}
-                >
-                  {c.nav[n.key]}
-                </button>
-              ))}
-              <div
-                className="flex items-center gap-0.5 ml-1.5 pl-2 border-l border-line shrink-0"
-                role="group"
-                aria-label={c.shell.langLabel}
+            <div className="relative ml-auto min-w-0 flex items-center">
+              <nav
+                ref={navRef}
+                onScroll={updateNavFade}
+                className="flex items-center gap-0.5 min-w-0 overflow-x-auto jolda-scroll -mx-1 px-1"
+                aria-label={c.shell.navLabel}
               >
-                {LOCALES.map((l) => (
+                {NAV.map((n) => (
                   <button
-                    key={l.id}
+                    key={n.id}
                     type="button"
-                    onClick={() => setLocale(l.id)}
+                    onClick={() => setView(n.id)}
                     className={cn(
-                      "px-1.5 h-9 rounded text-xs font-bold transition-colors",
-                      locale === l.id
-                        ? "text-saffron underline underline-offset-[6px] decoration-2"
-                        : "text-ink-soft hover:text-ink",
+                      "px-2.5 sm:px-3 h-9 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors",
+                      view === n.id
+                        ? "bg-ink text-paper"
+                        : "hover:bg-accent text-ink-soft hover:text-ink",
                     )}
-                    aria-pressed={locale === l.id}
+                    aria-current={view === n.id ? "page" : undefined}
                   >
-                    {l.label}
+                    {c.nav[n.key]}
                   </button>
                 ))}
-              </div>
-            </nav>
+                <div
+                  className="flex items-center gap-0.5 ml-1.5 pl-2 border-l border-line shrink-0"
+                  role="group"
+                  aria-label={c.shell.langLabel}
+                >
+                  {LOCALES.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => setLocale(l.id)}
+                      className={cn(
+                        "px-1.5 h-9 rounded text-xs font-bold transition-colors",
+                        locale === l.id
+                          ? "text-saffron underline underline-offset-[6px] decoration-2"
+                          : "text-ink-soft hover:text-ink",
+                      )}
+                      aria-pressed={locale === l.id}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </nav>
+              {/* Подсказка скролла: вкладки продолжаются вправо */}
+              <div
+                aria-hidden
+                className={cn(
+                  "absolute inset-y-0 right-0 w-10 pointer-events-none transition-opacity duration-200",
+                  "bg-[linear-gradient(to_right,transparent,var(--paper))]",
+                  navFade ? "opacity-100" : "opacity-0",
+                )}
+              />
+            </div>
           </div>
         </div>
       </header>

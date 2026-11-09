@@ -350,14 +350,18 @@ export function PassportView() {
               onClick={() => setSelected(p.publicId)}
               aria-pressed={selected === p.publicId}
               className={cn(
-                "h-8 px-2.5 rounded-md border text-xs font-medium transition-colors max-w-full",
+                "h-8 px-3 rounded-md border text-xs font-medium transition-colors max-w-full",
                 selected === p.publicId
                   ? "bg-ink text-paper border-ink"
                   : "border-line bg-card hover:bg-accent",
               )}
             >
               <span className="tnum">{p.publicId}</span>
-              <span className="hidden sm:inline text-ink-soft"> · {p.catalogRow.nameRu} · </span>
+              <span className="hidden sm:inline text-ink-soft"> · {p.catalogRow.nameRu}</span>
+              <span className="text-ink-soft" aria-hidden>
+                {" "}
+                ·{" "}
+              </span>
               <span className="tnum text-ink-soft">
                 {new Date(p.createdAtIso).toLocaleDateString(dateLocale, {
                   day: "numeric",
