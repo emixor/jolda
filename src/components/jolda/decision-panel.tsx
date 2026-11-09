@@ -44,8 +44,11 @@ export function DecisionPanel({ shipment }: { shipment: Shipment }) {
       d.breakevenUsdKzt != null
         ? { label: c.decision.breakevenFx, value: `${d.breakevenUsdKzt.toLocaleString("ru-RU")} ₸` }
         : null,
-      d.railTerminalFlipUsd != null
-        ? { label: c.decision.terminalFlip, value: `$${d.railTerminalFlipUsd}` }
+      d.railVolumeFlipUnits != null
+        ? {
+            label: c.decision.volumeFlip,
+            value: `${d.railVolumeFlipUnits.toLocaleString("ru-RU")} ${shipment.origin === "CN" ? "шт" : ""}`,
+          }
         : null,
       d.queueFlipHours != null
         ? { label: c.decision.queueFlip, value: `${Math.round(d.queueFlipHours)} ч` }

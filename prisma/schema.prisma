@@ -47,3 +47,49 @@ model QueueReport {
   demo       Boolean  @default(true)
   observedAt DateTime @default(now())
 }
+
+/// Паспорт груза: append-only хеш-цепочка событий обещания.
+/// Правки нет: только INSERT. Хеш события вшит в следующее событие,
+/// что делает тихую правку задним числом невозможной без поломки цепи.
+model LedgerEvent {
+  id              String   @id @default(cuid())
+  promisePublicId String
+  seq             Int
+  type            String
+  payload         String // канонический JSON (ключи отсортированы)
+  prevHash        String
+  hash            String
+  createdAt       DateTime @default(now())
+
+  @@unique([promisePublicId, seq])
+  @@index([promisePublicId])
+}
+
+/// Пул консолидации LCL («попутчики»): контейнер, который делят м³-долями.
+model Pool {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  origin         String
+  cityRu         String
+  routeId        String
+  readyWindowDays Int
+  demo           Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+/// Участник пула: анонимная метка, кубы, килограммы, класс груза, окно.
+/// Ни цен, ни потолков, ни контактов — приватность по конструкции.
+model PoolMember {
+  id           String   @id @default(cuid())
+  poolId       String
+  label        String
+  cbm          Float
+  kg           Float
+  cargoClass   String
+  readyDateIso String
+  optIn        Boolean  @default(false)
+  userKey      String?
+  joinedAt     DateTime @default(now())
+
+  @@index([poolId])
+}

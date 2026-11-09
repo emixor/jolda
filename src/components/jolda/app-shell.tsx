@@ -15,6 +15,8 @@ import { CorridorView } from "./corridor-view";
 import { AutopsyView } from "./autopsy-view";
 import { MethodView } from "./method-view";
 import { ArchiveView } from "./archive-view";
+import { PoolView } from "./pool-view";
+import { PassportView } from "./passport-view";
 import { JolDrawer } from "./jol-drawer";
 import { cn } from "@/lib/utils";
 import {
@@ -31,6 +33,8 @@ const NAV: Array<{ id: ViewId; key: keyof ReturnType<typeof getCopy>["nav"] }> =
   { id: "autopsy", key: "autopsy" },
   { id: "method", key: "method" },
   { id: "archive", key: "archive" },
+  { id: "pool", key: "pool" },
+  { id: "passport", key: "passport" },
 ];
 
 export function AppShell() {
@@ -134,6 +138,8 @@ export function AppShell() {
         {view === "autopsy" && <AutopsyView />}
         {view === "method" && <MethodView />}
         {view === "archive" && <ArchiveView />}
+        {view === "pool" && <PoolView />}
+        {view === "passport" && <PassportView />}
       </main>
 
       {/* Липкий подвал */}

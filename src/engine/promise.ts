@@ -118,6 +118,7 @@ export function buildPromise(input: PromiseInput): PromiseRecord {
     insuranceKzt: quote.insuranceKzt,
     dutyKzt: quote.dutyKzt,
     vatKzt: quote.vatKzt,
+    feeKzt: quote.feeKzt,
     terminalKzt: quote.terminalKzt,
     queueIdleKzt: quote.queueIdleKzt,
     brokerKzt: quote.brokerKzt,

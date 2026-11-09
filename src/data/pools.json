@@ -1,0 +1,43 @@
+{
+  "note": "DEMO-доска попутчиков: участники не реальные, числа откалиброваны для демо. Настоящий запуск — заявки живых импортёров (роадмап). Приватность по конструкции: на доске нет ни цен, ни потолков, ни контактов — только м³, кг, класс груза и окно готовности.",
+  "capacityCbm": 68,
+  "pools": [
+    {
+      "code": "JOLDA-POOL-7KQ",
+      "origin": "CN",
+      "cityRu": "Иу",
+      "routeId": "cn-rail",
+      "readyWindowDays": 5,
+      "demo": true,
+      "members": [
+        { "label": "Импортёр A", "cbm": 2.1, "kg": 420, "cargoClass": "textile", "readyDateIso": "2026-11-12", "optIn": true },
+        { "label": "Импортёр B", "cbm": 1.6, "kg": 510, "cargoClass": "home", "readyDateIso": "2026-11-11", "optIn": true },
+        { "label": "Импортёр C", "cbm": 0.8, "kg": 250, "cargoClass": "textile", "readyDateIso": "2026-11-14", "optIn": false }
+      ]
+    },
+    {
+      "code": "JOLDA-POOL-M3F",
+      "origin": "CN",
+      "cityRu": "Гуанчжоу",
+      "routeId": "cn-rail",
+      "readyWindowDays": 4,
+      "demo": true,
+      "members": [
+        { "label": "Импортёр D", "cbm": 3.4, "kg": 900, "cargoClass": "construction", "readyDateIso": "2026-11-16", "optIn": true },
+        { "label": "Импортёр E", "cbm": 1.2, "kg": 300, "cargoClass": "electronics", "readyDateIso": "2026-11-15", "optIn": true }
+      ]
+    },
+    {
+      "code": "JOLDA-POOL-X9T",
+      "origin": "CN",
+      "cityRu": "Иу",
+      "routeId": "cn-truck",
+      "readyWindowDays": 3,
+      "demo": true,
+      "members": [
+        { "label": "Импортёр F", "cbm": 2.8, "kg": 640, "cargoClass": "produce", "readyDateIso": "2026-11-13", "optIn": true },
+        { "label": "Импортёр G", "cbm": 1.4, "kg": 380, "cargoClass": "home", "readyDateIso": "2026-11-12", "optIn": true }
+      ]
+    }
+  ]
+}

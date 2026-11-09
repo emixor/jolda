@@ -3,7 +3,7 @@
  * Карточки коридоров. Победитель — первым, с печатью «эта полка живая».
  * Полка — самая громкая цифра экрана. Фрахт — мелко, чтобы глаз учился.
  * Раскрытие: водопад, календарь кошелька, ловушка капитала, отсрочка,
- * P10/P50/P90, альтернативный пост.
+ * P10/P50/P90, альтернативный пост, тарифный обрыв.
  */
 import * as React from "react";
 import {
@@ -17,6 +17,7 @@ import {
   getPost,
   formatKzt,
   CORRIDORS,
+  tariffCliff,
 } from "@/engine";
 import type { LandedResult, RouteQuote, Shipment } from "@/engine/types";
 import { useJolda, whatIfOverrides } from "@/lib/store";
@@ -26,8 +27,9 @@ import { Waterfall } from "./waterfall";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatArrival } from "@/engine/promise";
-import { ChevronDown, Snowflake, Timer, Wallet } from "lucide-react";
+import { ChevronDown, Snowflake, Timer, Wallet, AlarmClock } from "lucide-react";
 import { DelayMessageButton } from "./delay-message";
+import type { LandedOverrides } from "@/engine/landed";
 
 export function RouteCards({
   shipment,
@@ -80,6 +82,11 @@ function RouteCard({
   const alternatives = React.useMemo(
     () => (quote.routeId === "uz-truck" ? uzPostAlternatives(shipment) : []),
     [shipment, quote.routeId],
+  );
+  const whatIf = useJolda((s) => s.whatIf);
+  const cliff = React.useMemo(
+    () => tariffCliff(shipment, quote, whatIfOverrides(whatIf)),
+    [shipment, quote, whatIf],
   );
 
   return (
@@ -146,6 +153,17 @@ function RouteCard({
       <p className="mt-2.5 text-xs leading-relaxed text-ink-soft border-l-2 border-saffron pl-2.5">
         {quote.riskSentenceRu}
       </p>
+
+      {/* Тарифный обрыв: окно прибытия накрывает границу правила */}
+      {cliff && (
+        <p className="mt-2 text-xs leading-relaxed bg-risk-soft/70 border border-risk/40 rounded-jolda px-2.5 py-2 flex gap-2">
+          <AlarmClock className="size-4 shrink-0 mt-0.5 text-risk" aria-hidden />
+          <span>
+            <span className="font-bold text-risk">{c.timetravel.cliffTitle}:</span>{" "}
+            {cliff.sentenceRu}
+          </span>
+        </p>
+      )}
 
       {/* Терминальная лотерея отдельно, если вилка */}
       {quote.routeId === "cn-rail" && quote.terminalFairKzt != null && (

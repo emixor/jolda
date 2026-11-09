@@ -19,8 +19,8 @@ export interface DecisionThresholds {
   maxExwUnitPrice: number | null;
   /** Курс USD/₸, выше которого победитель умирает. */
   breakevenUsdKzt: number | null;
-  /** Терминал Достыка ($ на партию), не выше которого ж/д выигрывает по полке. CN only. */
-  railTerminalFlipUsd: number | null;
+  /** Размер партии (в единицах каталога), с которого ж/д выигрывает по полке. CN only. */
+  railVolumeFlipUnits: number | null;
   /** Верхняя граница очереди (ч), выше которой UZ-пост умирает/сгорает. UZ only. */
   queueFlipHours: number | null;
   /** Запас по потолку: сколько ещё цена с маржой может расти, %. */
@@ -101,22 +101,46 @@ export function decisionThresholds(
     (v) => isAlive(shipment, fxAt(v)),
   );
 
-  // --- терминал Достыка, не выше которого ж/д выигрывает (CN only)
-  let railTerminalFlipUsd: number | null = null;
-  if (shipment.origin === "CN" && landed.quotes.some((q) => q.routeId === "cn-rail")) {
-    const terminalAt = (v: number): LandedOverrides => ({
-      ...(overrides ?? {}),
-      railTerminalUsd: v,
-    });
-    const railWinsAt = (v: number) => {
-      const l = computeLanded(shipment, terminalAt(v));
+  // --- объём партии, с которого ж/д выигрывает по полке (CN only).
+  // Новая модель терминала (м³-доля контейнера) сделала терминал честным;
+  // разворачивает коридор теперь МИНИМУМ ж/д (500 кг) — и порог интересен
+  // не в долларах терминала, а в ШТУКАХ партии: «удвойте партию — ж/д оживёт».
+  let railVolumeFlipUnits: number | null = null;
+  if (shipment.origin === "CN" && shipment.pieces > 0) {
+    const kgPerPiece = shipment.chargeableKg / shipment.pieces;
+    const volPerPiece = (shipment.volumeM3 ?? 0) / shipment.pieces;
+    const valuePerPiece = shipment.goodsValue / shipment.pieces;
+    const railWinsAtPieces = (n: number): boolean => {
+      const scaled: Shipment = {
+        ...shipment,
+        pieces: n,
+        chargeableKg: Math.round(n * kgPerPiece * 100) / 100,
+        volumeM3: volPerPiece > 0 ? Math.round(n * volPerPiece * 100) / 100 : shipment.volumeM3,
+        goodsValue: Math.round(n * valuePerPiece * 100) / 100,
+        unitPrice: shipment.unitPrice ?? undefined,
+      };
+      // Порог «оживает» = точка кроссовера ПОЛКИ (та же, что на графике):
+      // ж/д полка ниже автомобильной. Капитал в пути показан отдельно в карточке.
+      const l = computeLanded(scaled, { ...(overrides ?? {}), asOf: overrides?.asOf });
       const rail = l.quotes.find((q) => q.routeId === "cn-rail");
-      const best = l.quotes.find((q) => q.isWinner);
-      return (
-        rail != null && best != null && best.routeId === "cn-rail" && ALIVE.includes(rail.verdict)
-      );
+      const truck = l.quotes.find((q) => q.routeId === "cn-truck");
+      return rail != null && truck != null && rail.shelfCostPerUnit < truck.shelfCostPerUnit;
     };
-    railTerminalFlipUsd = searchThreshold(40, 260, railWinsAt, 20);
+    if (railWinsAtPieces(Math.min(shipment.pieces * 4, 5000))) {
+      // где-то в вилке [текущая, 4×] ж/д оживает — ищем точку разворота
+      let lo = 1;
+      let hi = Math.min(Math.max(shipment.pieces * 4, 100), 5000);
+      if (!railWinsAtPieces(hi)) {
+        railVolumeFlipUnits = null;
+      } else {
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (railWinsAtPieces(mid)) hi = mid;
+          else lo = mid + 1;
+        }
+        railVolumeFlipUnits = lo;
+      }
+    }
   }
 
   // --- очередь, при которой UZ-пост умирает (UZ only)
@@ -184,7 +208,7 @@ export function decisionThresholds(
     reasonsRu,
     maxExwUnitPrice: maxExw,
     breakevenUsdKzt: breakevenUsd,
-    railTerminalFlipUsd,
+    railVolumeFlipUnits,
     queueFlipHours,
     ceilingHeadroomPct,
   };

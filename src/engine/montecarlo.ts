@@ -25,6 +25,21 @@ function hashSeed(s: string): number {
   return h >>> 0;
 }
 
+/** Детерминированный PRNG по строковому ключу — для полосы цены и прочих
+ *  массовых прогонов. Один и тот же ключ → одна и та же последовательность. */
+export function makePrng(seedKey: string): () => number {
+  return mulberry32(hashSeed(seedKey));
+}
+
+/** Нормальное распределение (Box–Muller) на базе равномерного PRNG. */
+export function normalFrom(rnd: () => number, mean: number, sigma: number): number {
+  let u = 0;
+  let v = 0;
+  while (u === 0) u = rnd();
+  while (v === 0) v = rnd();
+  return mean + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
 /** Треугольное распределение: min, mode, max. */
 function triangular(rnd: () => number, min: number, mode: number, max: number): number {
   const u = rnd();

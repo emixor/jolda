@@ -2,7 +2,8 @@
 /**
  * Метод: страница, которую откроет жюри, пока вы говорите.
  * Формулы считаются ЖИВЫМИ вызовами движка — числа не могут разъехаться
- * с тестами. Источники с датами. Граница ИИ. Отказы.
+ * с тестами. Источники с датами. Граница ИИ. Отказы. Машина времени:
+ * правила — записи с датами; дата меняет полку тем же движком.
  */
 import * as React from "react";
 import {
@@ -14,6 +15,10 @@ import {
   computeLanded,
   storyToShipment,
   getStory,
+  ruleChangesFor,
+  tariffCliff,
+  declarationFeeRuleId,
+  ASSUMPTIONS,
 } from "@/engine";
 import { RULES } from "@/data/rules";
 import { SOURCES } from "@/data/sources";
@@ -21,6 +26,7 @@ import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle } from "./bits";
 import { cn } from "@/lib/utils";
+import { Hourglass } from "lucide-react";
 
 export function MethodView() {
   const locale = useJolda((s) => s.locale);
@@ -41,6 +47,7 @@ export function MethodView() {
     const story = getStory("hoodies")!;
     const landed = computeLanded(storyToShipment(story));
     return {
+      landed,
       rail: landed.quotes.find((q) => q.routeId === "cn-rail")!,
       truck: landed.quotes.find((q) => q.routeId === "cn-truck")!,
     };
@@ -52,6 +59,8 @@ export function MethodView() {
         <h1 className="text-2xl font-bold tracking-tight">{c.method.title}</h1>
         <p className="text-sm text-ink-soft mt-2 leading-relaxed">{c.method.lead}</p>
       </header>
+
+      <TimeMachine />
 
       {/* Формулы */}
       <section>
@@ -234,5 +243,153 @@ function FormulaCard({
         <p className="text-[11px] text-ink-soft mt-2 leading-relaxed">{conclusion}</p>
       )}
     </article>
+  );
+}
+
+/** Вехи дат для слайдера: границы правил вокруг сегодняшней даты. */
+const TM_MIN = "2025-06-01";
+const TM_MAX = "2027-12-31";
+
+function daysBetween(aIso: string, bIso: string): number {
+  return Math.round(
+    (new Date(`${bIso}T00:00:00Z`).getTime() - new Date(`${aIso}T00:00:00Z`).getTime()) / 86400000,
+  );
+}
+function addDaysIso(dateIso: string, days: number): string {
+  const d = new Date(`${dateIso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Машина времени: слайдер даты пересчитывает полку истории А тем же движком.
+ * НДС 12% до 2026-го и 16% после; сбор по годам; окно apparel-ставки.
+ * Тарифный обрыв: когда окно прибытия накрывает границу — красный бейдж.
+ */
+function TimeMachine() {
+  const locale = useJolda((s) => s.locale);
+  const c = getCopy(locale);
+  const [asOf, setAsOf] = React.useState(ASSUMPTIONS.asOf);
+
+  const row = React.useMemo(() => {
+    const story = getStory("hoodies")!;
+    return storyToShipment(story);
+  }, []);
+
+  const landed = React.useMemo(() => computeLanded(row, { asOf }), [row, asOf]);
+  const truck = landed.quotes.find((q) => q.routeId === "cn-truck");
+  const rail = landed.quotes.find((q) => q.routeId === "cn-rail");
+  const changes = React.useMemo(() => ruleChangesFor(landed.catalogRow), [landed.catalogRow]);
+  const cliff = React.useMemo(
+    () => (truck ? tariffCliff(row, truck, { asOf }) : null),
+    [row, truck, asOf],
+  );
+
+  const dayOffset = daysBetween(TM_MIN, asOf);
+  const totalDays = daysBetween(TM_MIN, TM_MAX);
+
+  // Вердикт-строка для сравнения дат.
+  const verdictRu = (v: string) => c.verdicts[v as keyof typeof c.verdicts] ?? v;
+
+  return (
+    <section aria-label={c.timetravel.title}>
+      <SectionTitle>
+        <span className="flex items-center gap-2">
+          <Hourglass className="size-4" aria-hidden /> {c.timetravel.title}
+        </span>
+      </SectionTitle>
+      <p className="text-sm text-ink-soft leading-relaxed mb-3">{c.timetravel.lead}</p>
+
+      <div className="bg-card border border-line rounded-jolda p-4">
+        <div className="flex items-baseline justify-between gap-3 mb-2">
+          <label htmlFor="tm-date" className="text-xs font-semibold">
+            {c.timetravel.asOf}
+          </label>
+          <span className="stamp tnum">{asOf.split("-").reverse().join(".")}</span>
+        </div>
+        <input
+          id="tm-date"
+          type="range"
+          min={0}
+          max={totalDays}
+          step={1}
+          value={dayOffset}
+          onChange={(e) => setAsOf(addDaysIso(TM_MIN, Number(e.target.value)))}
+          className="w-full accent-ink"
+          aria-valuetext={asOf}
+        />
+        <div className="flex justify-between text-[10px] text-ink-soft tnum mt-0.5">
+          <span>06.2025</span>
+          <span>01.2026</span>
+          <span>11.2026</span>
+          <span>2027</span>
+        </div>
+
+        {/* Полка на выбранную дату — тем же движком */}
+        <div className="mt-3 grid sm:grid-cols-2 gap-3">
+          {[
+            { label: "Авто (Хоргос)", q: truck },
+            { label: "Ж/д (Достык)", q: rail },
+          ].map(
+            ({ label, q }) =>
+              q && (
+                <div key={label} className="bg-paper-deep/40 border border-line rounded-jolda p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-ink-soft font-semibold">{label}</p>
+                  <p className="shelf-price text-2xl tnum mt-0.5">
+                    {q.shelfCostPerUnit.toLocaleString("ru-RU")}{" "}
+                    <span className="text-xs font-sans font-semibold text-ink-soft">₸/шт</span>
+                  </p>
+                  <p className="text-[11px] mt-1 leading-snug">
+                    НДС {q.vatRatePctEffective}% · сбор {formatKzt(q.feeKzt)} ·{" "}
+                    <span className={cn(q.verdict === "SELLS" ? "text-good" : q.verdict === "TIGHT" ? "text-saffron" : "text-risk", "font-semibold")}>
+                      {verdictRu(q.verdict)}
+                    </span>
+                  </p>
+                </div>
+              ),
+          )}
+        </div>
+
+        {/* Тарифный обрыв */}
+        {cliff && (
+          <p className="mt-3 text-xs leading-relaxed bg-risk-soft/70 border border-risk/40 rounded-jolda px-3 py-2.5">
+            <span className="font-bold text-risk">{c.timetravel.cliffTitle}:</span> {cliff.sentenceRu}
+          </p>
+        )}
+
+        {/* Границы правил */}
+        <div className="mt-3 pt-3 border-t border-line">
+          <p className="text-[10px] uppercase tracking-wide text-ink-soft font-semibold mb-1.5">
+            {c.timetravel.activeRules}
+          </p>
+          <ul className="space-y-1 max-h-40 overflow-y-auto jolda-scroll">
+            {changes.map((ch) => {
+              const past = ch.dateIso <= asOf;
+              return (
+                <li
+                  key={`${ch.ruleId}-${ch.dateIso}`}
+                  className={cn(
+                    "text-[11px] flex items-baseline gap-2 leading-snug",
+                    past ? "text-ink-soft" : "text-ink font-medium",
+                  )}
+                >
+                  <span className="stamp !text-[9px] !px-1.5 shrink-0 tnum">
+                    {ch.dateIso.split("-").reverse().join(".")}
+                  </span>
+                  <span>
+                    {ch.whatRu}
+                    {past ? " — уже позади" : " — впереди"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-[10px] text-ink-soft mt-1.5 leading-snug">
+            Окно сбора на дату: {declarationFeeRuleId(asOf) || "нет окна — движок отказывается считать"}. Какая дата
+            управляет ставкой на границе — вопрос к брокеру; мы показываем информационно.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }

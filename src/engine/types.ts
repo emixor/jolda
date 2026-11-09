@@ -129,7 +129,8 @@ export interface DutyWarning {
     | "TARIFF_NOT_YET"
     | "PHARMA_OUT_OF_SCOPE"
     | "NO_PREFERENCE_CHINA"
-    | "POST_UNAVAILABLE";
+    | "POST_UNAVAILABLE"
+    | "VOLUME_UNKNOWN";
   textRu: string;
 }
 
@@ -146,6 +147,10 @@ export interface RouteQuote {
   applicable: boolean;
   inapplicableReasonRu?: string;
   postId?: PostId;
+  /** Расчётная дата правил (машина времени): окно ставки НДС/сбора/пошлины. */
+  asOfIso: string;
+  /** Эффективная ставка НДС, разрешённая по asOf (12% до 2026, 16% после). */
+  vatRatePctEffective: number;
   eta: EtaWindow;
   waterfall: WaterfallLine[];
   customsValueKzt: number;
@@ -161,6 +166,10 @@ export interface RouteQuote {
   totalKzt: number;
   units: number;
   shelfCostPerUnit: number;
+  /** Стоимость денег в пути на единицу: партия × ставка × дни / 365 / единицы. */
+  capitalCostPerUnitKzt: number;
+  /** Полка + стоимость денег: честный рейтинг, когда вердикты равны. */
+  cashAdjustedShelfPerUnit: number;
   suggestedPrice: number;
   marginOnSuggestedPct: number;
   verdict: Verdict;
@@ -173,6 +182,8 @@ export interface RouteQuote {
   /** Терминал: справедливая (договорная) доля, ₸ — и вилка в USD, если лотерея. */
   terminalFairKzt: number | null;
   terminalRangeUsd: [number, number] | null;
+  /** Доля партии в контейнере (м³ / ёмкость), 0–1; null — объём неизвестен. */
+  terminalSharePct: number | null;
   terminalKzt: number;
   lastMileKzt: number;
   brokerKzt: number;
@@ -238,6 +249,7 @@ export interface PromiseRecord {
   insuranceKzt: number;
   dutyKzt: number;
   vatKzt: number;
+  feeKzt: number;
   terminalKzt: number;
   queueIdleKzt: number;
   brokerKzt: number;

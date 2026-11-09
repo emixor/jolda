@@ -20,7 +20,7 @@ import {
 } from "./data";
 import { INCOTERMS } from "./incoterms";
 import { computeDuty } from "./duty";
-import { computeVat } from "./vat";
+import { computeVat, resolveVatRatePct } from "./vat";
 import { computeDelay } from "./delay";
 import { monteCarloEta } from "./montecarlo";
 import { convertToKzt, roundKzt } from "./money";
@@ -41,14 +41,18 @@ import type {
 export interface LandedOverrides {
   /** Что-если: курс-допущение (полностью или частично). */
   fx?: Partial<FxRates>;
+  /** Что-если / пул / котировка экспедитора: фрахт партии, USD (замена тарифа модели). */
+  freightOverrideUsd?: number;
   /** Что-если: ставка ж/д фрахта, USD/кг. */
   railFreightUsdPerKg?: number;
   /** Что-если: брокер, ₸. */
   brokerFeeKzt?: number;
   /** Что-если: верхняя граница очереди на посту, часы. */
   queueHoursHighOverride?: number;
-  /** Что-если: терминал Достыка, USD на партию (лотерея ↔ договор). */
+  /** Что-если: терминал Достыка, USD на партию (обработка + доля контейнера). */
   railTerminalUsd?: number;
+  /** Машина времени: расчётная дата правил (окна НДС/сбора/пошлины). */
+  asOf?: string;
 }
 
 /** Объёмный вес фрахта: max(факт, м³ × 200) — модель сборных перевозок. */
@@ -58,12 +62,16 @@ export function chargeableFreightKgFor(shipment: Shipment): number {
   return Math.max(shipment.chargeableKg, vol * (ASSUMPTIONS.volumetricKgPerM3 ?? 200));
 }
 
-/** Фрахт в USD по тарифу маршрута — от объёмного веса, не от «таможенного». */
+/** Фрахт в USD по тарифу маршрута — от объёмного веса, не от «таможенного».
+ *  freightOverrideUsd — котировка извне (пул или экспедитор): тариф модели молчит. */
 export function freightUsdFor(
   routeId: RouteId,
   shipment: Shipment,
   overrides?: LandedOverrides,
 ): number {
+  if (overrides?.freightOverrideUsd != null) {
+    return Math.round(overrides.freightOverrideUsd * 100) / 100;
+  }
   const route = getRoute(routeId);
   const f = route.freight;
   const kg = chargeableFreightKgFor(shipment);
@@ -125,7 +133,8 @@ function line(
   };
 }
 
-function verdictFor(
+/** Вердикт против потолка базара — чистая функция (полоса цены переиспользует). */
+export function verdictFor(
   suggested: number,
   ceiling: number | null,
   targetMarginPct: number,
@@ -180,22 +189,32 @@ function dutyRuleIdFor(row: CatalogRow): string | undefined {
   return undefined;
 }
 
-function quoteFor(
+/** Внутренние опции расчёта маршрута: полоса цены и кроссовер гоняют
+ *  сотни прогонов и не хотят платить за Монте-Карло ETA в каждом. */
+export interface QuoteComputeOptions {
+  /** Пропустить Монте-Карло ETA (окно нулевое) — для массовых прогонов. */
+  skipEta?: boolean;
+}
+
+export function quoteFor(
   shipment: Shipment,
   routeId: RouteId,
   fx: FxRates,
   overrides?: LandedOverrides,
+  opts?: QuoteComputeOptions,
 ): RouteQuote {
   const route = getRoute(routeId);
   const row = getCatalogRow(shipment.catalogRowId);
   const inco = INCOTERMS[shipment.incoterm];
-  const asOf = ASSUMPTIONS.asOf;
+  const asOf = overrides?.asOf ?? ASSUMPTIONS.asOf;
 
   const applicable = route.origin === shipment.origin;
   if (!applicable) {
     return {
       routeId,
       applicable: false,
+      asOfIso: asOf,
+      vatRatePctEffective: row.vatRatePct,
       inapplicableReasonRu:
         route.origin === "CN"
           ? "Маршрут из Китая — не для узбекского товара."
@@ -224,6 +243,9 @@ function quoteFor(
       containerLike: false,
       terminalFairKzt: null,
       terminalRangeUsd: null,
+      terminalSharePct: null,
+      capitalCostPerUnitKzt: 0,
+      cashAdjustedShelfPerUnit: 0,
       terminalKzt: 0,
       lastMileKzt: 0,
       brokerKzt: 0,
@@ -272,29 +294,65 @@ function quoteFor(
     asOf,
   );
 
-  // --- сбор и НДС (третья страна: и Китай, и Узбекистан — не члены ЕАЭС для этих целей)
-  const feeKzt = declarationFeeKzt();
+  // --- сбор и НДС (третья страна: и Китай, и Узбекистан — не члены ЕАЭС для этих целей).
+  // Сбор и ставка НДС — записи с окном действия: asOf (машина времени) решает окно.
+  const feeKzt = declarationFeeKzt(asOf);
   const exciseKzt = roundKzt((cvKzt * row.excisePct) / 100);
-  const vat = computeVat(row.vatRatePct, cvKzt, duty.dutyKzt, exciseKzt, feeKzt);
+  const vatRate = resolveVatRatePct(row, asOf);
+  const vatGhostNote =
+    vatRate.pct >= vatRate.ghostPct
+      ? `В таблице 2025 года НДС был ${vatRate.ghostPct}%. Прошлогодняя таблица — не бесплатна.`
+      : `С 1 января 2026 НДС ${vatRate.ghostPct}% — дороже. Считать партию 2026 года по таблице 2025-го — дорогая привычка.`;
+  const vat = computeVat(vatRate.pct, cvKzt, duty.dutyKzt, exciseKzt, feeKzt, {
+    ghostRatePct: vatRate.ghostPct,
+    ghostNoteRu: vatGhostNote,
+  });
 
   // --- терминал / простой
   let terminalKzt = 0;
   let terminalRange: { min: number; max: number } | null = null;
   let terminalRangeUsd: [number, number] | null = null;
   let terminalFairKzt: number | null = null;
+  let terminalSharePct: number | null = null;
+  let terminalFairUsd = 0;
   let queueIdleKzt = 0;
   if (route.terminal.kind === "range") {
+    // Терминал = обработка консигнации (плоско) + м³-ДОЛЯ контейнерной вилки.
+    // Вилка $90–235 — за КОНТЕЙНЕР (≈ 68 м³); на партию ложится доля м³/68.
+    // Это исправляет главную боль старой модели: весь контейнер больше не
+    // ложится на сборную партию 0,9 м³. Честно и в другую сторону:
+    // объём неизвестен — считаем консервативно всю ставку и предупреждаем.
+    const perConsignmentUsd = route.terminal.perConsignmentUsd ?? 0;
+    const containerCbm = route.terminal.containerCbm ?? 68;
+    const vol = shipment.volumeM3;
+    if (vol == null || vol <= 0) {
+      extraWarnings.push({
+        code: "VOLUME_UNKNOWN",
+        textRu:
+          "Объём партии неизвестен — контейнерная вилка терминала положена на партию целиком (верх). Спросите объём у поставщика: доля контейнера считается от кубов.",
+      });
+      terminalSharePct = null;
+    } else {
+      terminalSharePct = Math.min(1, vol / containerCbm);
+    }
+    const share = terminalSharePct ?? 1;
+    const minUsd = perConsignmentUsd + share * (route.terminal.minUsd ?? 90);
+    const maxUsd = perConsignmentUsd + share * (route.terminal.maxUsd ?? 235);
+    terminalFairUsd = perConsignmentUsd + share * (route.terminal.contractUsd ?? route.terminal.minUsd ?? 90);
     terminalRange = {
-      min: roundKzt((route.terminal.minUsd ?? 90) * fx.usdKzt),
-      max: roundKzt((route.terminal.maxUsd ?? 235) * fx.usdKzt),
+      min: roundKzt(minUsd * fx.usdKzt),
+      max: roundKzt(maxUsd * fx.usdKzt),
     };
-    terminalRangeUsd = [route.terminal.minUsd ?? 90, route.terminal.maxUsd ?? 235];
-    terminalFairKzt = roundKzt((route.terminal.contractUsd ?? route.terminal.minUsd ?? 90) * fx.usdKzt);
-    // «Что если» двигает терминал: договорная доля ↔ вся вилка лотереи на её партии.
+    terminalRangeUsd = [
+      Math.round(minUsd * 100) / 100,
+      Math.round(maxUsd * 100) / 100,
+    ];
+    terminalFairKzt = roundKzt(terminalFairUsd * fx.usdKzt);
+    // В полку — верх вилки на ДОЛЕ партии; «если повезёт» — договорная доля.
     terminalKzt =
       overrides?.railTerminalUsd != null
         ? roundKzt(overrides.railTerminalUsd * fx.usdKzt)
-        : terminalRange.max; // для полки — верхняя граница, «если повезёт» — середина
+        : terminalRange.max;
   } else if (route.terminal.kind === "flat") {
     terminalKzt = roundKzt((route.terminal.flatUsd ?? 70) * fx.usdKzt);
   } else {
@@ -380,27 +438,33 @@ function quoteFor(
     line(
       "fee",
       feeKzt,
-      `Сбор за декларацию = 6 МРП × 4 325 ₸ = ${feeKzt} ₸. Третья страна (и Китай, и Узбекистан) — полная очистка. Один сбор на декларацию`,
+      asOf < "2026-01-01"
+        ? `Сбор за декларацию (окно 2025, машина времени) = 6 МРП × 3 932 ₸ = ${feeKzt} ₸. Один сбор на декларацию`
+        : `Сбор за декларацию = 6 МРП × 4 325 ₸ = ${feeKzt} ₸. Третья страна (и Китай, и Узбекистан) — полная очистка. Один сбор на декларацию`,
       "rule",
-      { ruleId: "kz.customs.declaration_fee" },
+      { ruleId: asOf < "2026-01-01" ? "kz.customs.declaration_fee.2025" : "kz.customs.declaration_fee" },
     ),
   );
   lines.push(
     line("vat", vat.vatKzt, `${vat.formulaRu}. ${vat.ghostFormulaRu}`, "rule", {
-      ruleId: "kz.vat.standard",
+      ruleId: vatRate.ruleId === "catalog" ? "kz.vat.standard" : vatRate.ruleId,
     }),
   );
   if (terminalRange) {
     const fair = terminalFairKzt ?? terminalRange.min;
+    const sharePctText =
+      terminalSharePct != null
+        ? `${Math.round(terminalSharePct * 1000) / 10}% контейнера`
+        : "вся ставка контейнера (объём неизвестен — спросите кубы!)";
     const overrideNote =
       overrides?.railTerminalUsd != null
         ? `Ваше допущение «что если»: ${overrides.railTerminalUsd} USD на партию`
-        : `Справедливая доля — договорная ставка $${route.terminal.contractUsd ?? 90} = ${fair} ₸; объёмная доля вилки ещё меньше. Спрашивайте с экспедитора`;
+        : `Справедливая доля — договорная: $${terminalFairUsd.toFixed(2)} = ${fair} ₸. Спрашивайте с экспедитора`;
     lines.push(
       line(
         "terminal",
         terminalKzt,
-        `Терминальная лотерея на Достыке: вилка ${terminalRange.min}–${terminalRange.max} ₸ — это ставка за контейнер, которую в неудачный месяц кладут на партию. В полку кладём верх — ${terminalKzt} ₸. ${overrideNote}`,
+        `Терминал Достыка = $${route.terminal.perConsignmentUsd ?? 0} обработка консигнации + ${sharePctText} × вилка $${route.terminal.minUsd ?? 90}–${route.terminal.maxUsd ?? 235} = ${terminalRange.min}–${terminalRange.max} ₸. В полку — верх на доле партии: ${terminalKzt} ₸. ${overrideNote}`,
         "model",
         { rangeMinKzt: terminalRange.min, rangeMaxKzt: terminalRange.max, fairKzt: fair },
       ),
@@ -481,9 +545,12 @@ function quoteFor(
     units,
   );
 
-  // --- окно прибытия и P10/P50/P90 (одно и то же окно — от него же обещание)
+  // --- окно прибытия и P10/P50/P90 (одно и то же окно — от него же обещание).
+  // Массовые прогоны (полоса цены, кроссовер) пропускают Монте-Карло ETA.
   let eta;
-  if (routeId === "uz-truck") {
+  if (opts?.skipEta) {
+    eta = { p10Days: 0, p50Days: 0, p90Days: 0, lowDays: 0, highDays: 0 };
+  } else if (routeId === "uz-truck") {
     const qLow = queueHoursRange?.[0] ?? 0;
     const qHighEff = overrides?.queueHoursHighOverride ?? queueHoursRange?.[1] ?? 0;
     eta = monteCarloEta({
@@ -514,10 +581,24 @@ function quoteFor(
 
   const riskSentenceRu = buildRiskSentence(routeId, row.delayClass, delay, terminalRange, queueHigh, containerLike, route.freight.containerLikeNote ?? "");
 
+  // --- стоимость денег в пути: медленный маршрут занимал её капитал дольше.
+  // Рейтинг «полка + деньги» честен, когда вердикты равны: дешёвая, но медленная
+  // ж/д партия честно проигрывает быстрому авто на дорогом товаре.
+  const capitalDays = eta.p50Days > 0 ? eta.p50Days : (route.transitDays[0] + route.transitDays[1]) / 2;
+  const capitalCostPerUnitKzt =
+    units > 0 && !opts?.skipEta
+      ? roundKzt((totalKzt * (ASSUMPTIONS.annualCapitalRatePct / 100) * capitalDays) / 365 / units)
+      : 0;
+  const cashAdjustedShelfPerUnit = opts?.skipEta
+    ? shelf
+    : shelf + capitalCostPerUnitKzt;
+
   return {
     routeId,
     applicable: true,
     postId,
+    asOfIso: asOf,
+    vatRatePctEffective: vatRate.pct,
     eta,
     waterfall: marked,
     customsValueKzt: cvKzt,
@@ -531,6 +612,8 @@ function quoteFor(
     totalKzt,
     units,
     shelfCostPerUnit: shelf,
+    capitalCostPerUnitKzt,
+    cashAdjustedShelfPerUnit,
     suggestedPrice: suggested,
     marginOnSuggestedPct: Math.round(marginOnSuggested * 10) / 10,
     verdict,
@@ -542,6 +625,7 @@ function quoteFor(
     containerLike,
     terminalFairKzt,
     terminalRangeUsd,
+    terminalSharePct,
     terminalKzt,
     lastMileKzt,
     brokerKzt,
@@ -596,7 +680,9 @@ export function computeLanded(
     (q) => q.applicable,
   );
 
-  // Победитель: вердикт → полка → tighter окно. Дешёвый фрахт не выигрывает.
+  // Победитель: вердикт → ПОЛКА + ДЕНЬГИ В ПУТИ → tighter окно.
+  // Дешёвый фрахт не выигрывает, и «дёшево, но медленно» тоже: капитал
+  // считается по P50 прибытия (ставка — допущение annualCapitalRatePct).
   let winner: RouteQuote | null = null;
   for (const q of quotes) {
     if (!winner) {
@@ -606,9 +692,9 @@ export function computeLanded(
     const rankDiff = VERDICT_RANK[q.verdict] - VERDICT_RANK[winner.verdict];
     if (
       rankDiff > 0 ||
-      (rankDiff === 0 && q.shelfCostPerUnit < winner.shelfCostPerUnit) ||
+      (rankDiff === 0 && q.cashAdjustedShelfPerUnit < winner.cashAdjustedShelfPerUnit) ||
       (rankDiff === 0 &&
-        q.shelfCostPerUnit === winner.shelfCostPerUnit &&
+        q.cashAdjustedShelfPerUnit === winner.cashAdjustedShelfPerUnit &&
         q.eta.p90Days - q.eta.p10Days < winner.eta.p90Days - winner.eta.p10Days)
     ) {
       winner = q;
@@ -616,20 +702,21 @@ export function computeLanded(
   }
   if (winner) winner.isWinner = true;
 
-  // Порядок для UI: победитель первым, затем по полке.
+  // Порядок для UI: победитель первым, затем по полке с деньгами.
   quotes.sort((a, b) => {
     if (a.isWinner) return -1;
     if (b.isWinner) return 1;
-    return a.shelfCostPerUnit - b.shelfCostPerUnit;
+    return a.cashAdjustedShelfPerUnit - b.cashAdjustedShelfPerUnit;
   });
 
+  const asOfEffective = overrides?.asOf ?? ASSUMPTIONS.asOf;
   return {
     shipment,
     catalogRow: row,
     quotes,
     winnerRouteId: winner?.routeId ?? null,
     computedAtIso: ASSUMPTIONS.asOf,
-    asOf: ASSUMPTIONS.asOf,
+    asOf: asOfEffective,
     fxUsed: fx,
   };
 }

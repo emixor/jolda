@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { appendEvent } from "@/lib/passport-server";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,26 @@ export async function POST(req: NextRequest) {
         payload: JSON.stringify(body),
       },
     });
+
+    // Паспорт груза: первое событие цепочки — «обещание заморожено».
+    // Payload — КЛИЕНТСКОЕ лицо: без полки, маржи и курсов. Провал паспорта
+    // не должен ломать заморозку обещания — паспорт догонит следующим событием.
+    try {
+      await appendEvent(p.publicId, "PROMISE_FROZEN", {
+        publicId: p.publicId,
+        version: p.version,
+        fingerprint: p.fingerprint,
+        clientPriceKzt: Math.round(p.clientPrice),
+        arrivalLowDays: p.arrivalLowDays,
+        arrivalHighDays: p.arrivalHighDays,
+        tnved: p.catalogRow.tnved,
+        pieces: p.shipment.pieces,
+        includedRu: p.includedRu,
+      });
+    } catch (pe) {
+      console.error("passport PROMISE_FROZEN append failed", pe);
+    }
+
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("promise save failed", e);

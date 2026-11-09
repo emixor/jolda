@@ -41,14 +41,29 @@ describe("decision: story A (hoodies, TIGHT)", () => {
     expect(d.breakevenUsdKzt!).toBeLessThan(560);
   });
 
-  test("the Dostyk terminal flip: below the threshold rail wins, above — truck", () => {
-    expect(d.railTerminalFlipUsd).not.toBeNull();
-    expect(d.railTerminalFlipUsd!).toBeGreaterThan(60);
-    expect(d.railTerminalFlipUsd!).toBeLessThan(200);
-    const below = computeLanded(ship, { railTerminalUsd: d.railTerminalFlipUsd! - 10 });
-    expect(below.winnerRouteId).toBe("cn-rail");
-    const above = computeLanded(ship, { railTerminalUsd: d.railTerminalFlipUsd! + 10 });
-    expect(above.winnerRouteId).toBe("cn-truck");
+  test("the volume flip: rail comes alive at ~400 pcs — below truck wins, above rail", () => {
+    expect(d.railVolumeFlipUnits).not.toBeNull();
+    expect(d.railVolumeFlipUnits!).toBeGreaterThan(350);
+    expect(d.railVolumeFlipUnits!).toBeLessThan(450);
+    const kgPerPiece = ship.chargeableKg / ship.pieces;
+    const volPerPiece = (ship.volumeM3 ?? 0) / ship.pieces;
+    const valPerPiece = ship.goodsValue / ship.pieces;
+    const at = (n: number) =>
+      computeLanded({
+        ...ship,
+        pieces: n,
+        chargeableKg: Math.round(n * kgPerPiece * 100) / 100,
+        volumeM3: Math.round(n * volPerPiece * 100) / 100,
+        goodsValue: Math.round(n * valPerPiece * 100) / 100,
+      });
+    const justBelow = at(d.railVolumeFlipUnits! - 1);
+    const justAbove = at(d.railVolumeFlipUnits!);
+    const railBelow = justBelow.quotes.find((q) => q.routeId === "cn-rail")!;
+    const truckBelow = justBelow.quotes.find((q) => q.routeId === "cn-truck")!;
+    expect(railBelow.shelfCostPerUnit).toBeGreaterThanOrEqual(truckBelow.shelfCostPerUnit);
+    const railAbove = justAbove.quotes.find((q) => q.routeId === "cn-rail")!;
+    const truckAbove = justAbove.quotes.find((q) => q.routeId === "cn-truck")!;
+    expect(railAbove.shelfCostPerUnit).toBeLessThan(truckAbove.shelfCostPerUnit);
   });
 
   test("headroom is negative — honest about being over the ceiling", () => {
@@ -93,17 +108,27 @@ describe("decision: story C (ceramics, SELLS)", () => {
     expect(d.ceilingHeadroomPct!).toBeGreaterThan(0);
   });
 
-  test("DAP: the terminal does not flip anything (it is inside the supplier price)", () => {
-    expect(d.railTerminalFlipUsd).toBeNull();
+  test("DAP: the volume flip is null — freight is inside the supplier price, corridors identical on shelf", () => {
+    expect(d.railVolumeFlipUnits).toBeNull();
   });
 });
 
 describe("decision: thresholds respect «что-если» overrides", () => {
-  test("a fair terminal leaves more air — the max supplier price moves up", () => {
+  test("a bigger batch leaves more air — the max supplier price moves up with volume", () => {
     const ship = storyToShipment(getStory("hoodies")!);
     const base = decisionThresholds(ship);
-    const fair = decisionThresholds(ship, { railTerminalUsd: 90 });
-    expect(fair.maxExwUnitPrice!).toBeGreaterThan(base.maxExwUnitPrice!);
+    const kgPerPiece = ship.chargeableKg / ship.pieces;
+    const volPerPiece = (ship.volumeM3 ?? 0) / ship.pieces;
+    const valPerPiece = ship.goodsValue / ship.pieces;
+    const bigger = decisionThresholds({
+      ...ship,
+      pieces: 500,
+      chargeableKg: Math.round(500 * kgPerPiece * 100) / 100,
+      volumeM3: Math.round(500 * volPerPiece * 100) / 100,
+      goodsValue: Math.round(500 * valPerPiece * 100) / 100,
+    });
+    expect(bigger.maxExwUnitPrice!).toBeGreaterThan(base.maxExwUnitPrice!);
+    expect(bigger.railVolumeFlipUnits).not.toBeNull();
   });
 
   test("the fx breakeven is an absolute threshold — same shipment, same answer", () => {

@@ -2,6 +2,10 @@
 
 «Жолда» — по-казахски «в пути». Шымкент · hackathon.kz · Track 01, Case 1 «The Landlocked Advantage».
 
+**УТП:** единственный инструмент, который считает ЛЕНДЕД-КОСТ ДО оплаты — вставь сообщение поставщика и через две минуты знаешь себестоимость единицы на полке с пошлиной по окну действия тарифа, НДС 16%, терминалом по м³-доле контейнера, полосой цены P10–P90 и порогом «при каком объёме ж/д оживает» — и заморозь это в неизменяемое обещание с хеш-цепочкой доказательств.
+
+**Одна боль — один экран:** она не может узнать реальную цену единицы на своей полке, пока деньги не ушли с её счёта. JOLDA двигает число к моменту решения.
+
 ## 1. Что это и для кого
 
 Айгерим, ~30 лет, Шымкент. Мелкий опт, Instagram-магазин, полка в Kaspi.
@@ -18,14 +22,21 @@ JOLDA: вставь сообщение поставщика — через дв�
 1. Открыть приложение. На Столе уже стоит история «Худи из Иу»: сообщение от Ванцзе (200 pcs hoodie fleece, 180 kg, 0.9 cbm, EXW Yiwu 45 yuan/pc) и приписка Айгерим — потолок базара 7 100 ₸, клиент ждёт ответа сегодня.
 2. Нажать «Посчитать полку». Кнопка всегда прогоняет извлекатель по сообщению (китайский и WhatsApp-тон не помеха; что не разобралось, заполняется руками), считает полку с текущими «что-если» и ведёт глаз к результату. Полка уже на экране: 5 866 ₸/шт, ВПРИТЫК.
 3. Развилка кодов: худи 6110 — 15%, но не менее €2,25/кг; рядом «Футболка хлопковая» 6109 — те же 15%, но минимум €1,50/кг — и тенге между ними; строка контраста — «спортивная одежда» 10% (чужой код). Классификация худи помечена предварительной: код по составу волокна подтверждает брокер.
-4. Три коридора. Ж/д дешевле по фрахту — 93 771 ₸ против 138 618 ₸ — но полка дороже: 6 081 ₸/шт против 5 866. Терминальная лотерея на Достыке (в полке — верх вилки $235 = 106 455 ₸; справедливая договорная доля $90 = 40 770 ₸ показана рядом), пошлина по килограмму и НДС 16% переворачивают результат. Авто через Хоргос — победитель: ВПРИТЫК, 7 333 ₸ при потолке 7 100. Ж/д — НЕ ПРОДАЁТСЯ: 7 601 ₸, +7,1% над потолком.
-5. Водопад: каждый тенге от фабрики до полки, у каждой строки формула и статус — ПРАВИЛО или МОДЕЛЬ, у нормативных строк — §-чип с источником, датой и ссылкой. Таможенная стоимость — субтотал на своём месте. Строка-призрак «ложь старой таблицы (12%)»: 36 450 ₸ — столько стоит верить прошлогодней ставке.
-6. Префлайт: что остановит фуру — инвойс и упаковочный лист (веса в пределах 3%), договор, фото до погрузки. «Не знаю» считается риском, а не зачётом.
-7. Календарь кошелька: поставщику — сегодня (EXW), пошлина + НДС + сбор — до выпуска, брокер и последняя миля — день X (по P90). Рядом «деньги спят»: сколько стоит цикл партии (цент окна P10–P90).
-8. Панель «Решение»: не только вердикт, а действие — ТОРГ — и пороги, которые переворачивают решение: максимальная цена поставщика (46,35 ¥), курс (496 ₸), терминал Достыка ($140 — ниже договорной ставки ж/д выигрывает). Пороги считает движок бинарным поиском, не таблица.
-9. «Заморозить обещание»: текст для WhatsApp без себестоимости и маржи, окно прибытия P10–P90 (то же, что в карточке маршрута), отпечаток, 48 часов от реального времени клика. Если цена с маржой не влезает в потолок — клиенту уходит сам потолок (7 100). Рядом — кнопки «Отправить в WhatsApp» (wa.me, клиентское лицо), «Печать / PDF» (белый лист без навигации) и ссылка на обещание. Смена цены — новая версия v2 с новым отпечатком и родительской ссылкой.
-10. Вскрытие: счёт FF-112 от «Arba Freight». Призраки на 37 000 ₸, терминал выше обещанного, вес 191 кг вместо 180, итог не равен сумме строк — и вероятная причина каждого флага для разговора с экспедитором.
-11. Спросить Жола: «Почему ж/д дешевле по фрахту, но дороже по полке?» — Жол отвечает черновиком движка, перефразированным моделью: терминальная вилка и НДС, пошлина одинакова. Своих цифр у Жола нет — и подменить цифры черновика модель не может.
+4. Три коридора. У ж/д килограмм дешевле ($1,15 против $1,70) — но МИНИМУМ 500 кг оплачиваемого веса плюс обработка консигнации на перегрузке колеи: партия 180 кг платит как 500. Итог переворачивается: ж/д фрахт 260 475 ₸ против 138 618 ₸ у авто. Авто через Хоргос — победитель: ВПРИТЫК 5 866 ₸ при потолке 7 100. Ж/д — НЕ ПРОДАЁТСЯ: 6 657 ₸.
+5. Кроссовер объёма: график «при каком объёме ж/д оживает» — точка 404 шт. У её партии 200 — ещё рано: ж/д оплачивает минимум целиком. Удвой партию — или найди попутчиков (кнопка ведёт на доску консолидации).
+6. Попутчики: пул JOLDA-POOL-7KQ (ещё три партии из Иу, вместе 5,4 м³) делит фрахт и последнюю милю по м³-долям методом наибольших остатков — сумма долей ровно равна счёту контейнера, до тенге. Её полка ж/д: соло 6 657 → в пуле 5 574 ₸/шт. НЕ ПРОДАЁТСЯ → ПРОДАЁТСЯ (6 968 ≤ 7 100). На доске нет ни цен, ни имён: только м³, кг, класс груза и окно готовности — до тех пор, пока оба не сказали «да».
+7. Полоса цены: P10/P50/P90 себестоимости полки победителя — Монте-Карло по тем же формулам (курс ±3,5%, перевес до +12%, терминальная вилка на доле партии; правила не варьируются — они записаны). Авто: 5 766—5 948—6 138 ₸. Вердикт на медиане ВПРИТЫК, на P90 НЕ ПРОДАЁТСЯ. Безопасная цена от P90: 7 673 ₸.
+8. Водопад: каждый тенге от фабрики до полки, у каждой строки формула и статус — ПРАВИЛО или МОДЕЛЬ, у нормативных строк — §-чип с источником, датой и ссылкой. Терминал Достыка = $65 обработка + 1,32% контейнера × вилка $90–235 = 28 522–30 854 ₸ — контейнерная вилка больше НЕ ложится на партию 0,9 м³ целиком. Строка-призрак «ложь старой таблицы (12%)»: 36 450 ₸.
+9. Префлайт: что остановит фуру — инвойс и упаковочный лист (веса в пределах 3%), договор, фото до погрузки. «Не знаю» считается риском, а не зачётом.
+10. Календарь кошелька: поставщику — сегодня (EXW), пошлина + НДС + сбор — до выпуска, брокер и последняя миля — день X (по P90). Рядом «деньги спят»: сколько стоит цикл партии (цент окна P10–P90).
+11. Панель «Решение»: не только вердикт, а действие — ТОРГ — и пороги, которые переворачивают решение: максимальная цена поставщика (46,35 ¥), курс (496 ₸), «ж/д оживает от 404 шт». Пороги считает движок бинарным поиском по самому себе, не таблица.
+12. «Спросите сначала»: три вопроса поставщику, ранжированные по размаху полки — движок варьирует одно поле за раз и меряет тенге. Для худи: состав ткани (±1 024 ₸/шт — развилка кодов 6110/6109/6211), объём партии (±280 ₸), цена фиксации (±263 ₸). В вопросах нет ни одной цифры — цифры знает движок. Кнопка — в WhatsApp.
+13. Машина времени («Как считаем»): тяни дату — правила это записи с окнами. НДС 12% до 2026-го и 16% после; сбор 23 592 ₸ в 2025-м и 25 950 ₸ в 2026-м; окно apparel-ставок. Отправка 22.10.2026: окно прибытия авто накрывает 01.11 — ТАРИФНЫЙ ОБРЫВ, полка +567 ₸ после границы; до окна — ПРОДАЁТСЯ, после — ВПРИТЫК. Дата вне известных окон — честный отказ, не экстраполяция.
+14. «Заморозить обещание»: текст для WhatsApp без себестоимости и маржи, окно прибытия P10–P90, отпечаток, 48 часов от реального времени клика. Если цена с маржой не влезает в потолок — клиенту уходит сам потолок (7 100). Кнопки «Отправить в WhatsApp» (wa.me), «Печать / PDF» и ссылка. Смена цены — новая версия v2 с новым отпечатком и родительской ссылкой.
+15. Паспорт груза: каждое событие обещания — в SHA-256 хеш-цепочке (промис заморожен → документы → вес → фото → вскрытие). Отредактировать запись задним числом нельзя, не сломав всю цепь после неё. Кнопка «Демо: подделать запись» правит строку в базе прямо на глазах жюри — бейдж становится красным с указанием сломанного события. Голова цепочки подписана HMAC на сервере. Целостность ≠ истинность — обе оговорки на экране.
+16. Вскрытие: счёт FF-112 от «Arba Freight». Призраки на 37 000 ₸, терминал выше обещанного, вес 191 кг вместо 180, итог не равен сумме строк — и вероятная причина каждого флага.
+17. Дрейф-монитор (Архив): обещание — не мёртвый текст. Пересчёт сегодняшними правилами и курсом: В СИЛЕ / ПОД УГРОЗОЙ / УМЕРЛО + построчная дельта (фрахт +X, пошлина 0 — она по €/кг, курс USD её не трогает).
+18. Спросить Жола: «Почему ж/д дороже по полке при дешёвом килограмме?» — Жол отвечает черновиком движка, перефразированным моделью. Своих цифр у Жола нет.
 
 Второй и третий круги — «Виноград из Ташкента» (очередь как цена и срок: Конысбаева — СГОРИТ 985 ₸/кг, Капланбек — ПРОДАЁТСЯ 748 ₸/кг; «сертификат будет» — это не «сертификат в руках»: полка честно посчитана по резервному тарифу 5%) и «Посуда из Гуанчжоу» (DAP — это не «под ключ»: пошлина и НДС всё ещё ваши, и Алматы — не Шымкент; обещание не врёт «до Шымкента включено» — оно показывает обе части пути).
 
@@ -35,15 +46,15 @@ JOLDA: вставь сообщение поставщика — через дв�
 bun install            # зависимости
 bun run db:push        # создаст SQLite-базу db/custom.db (строка DATABASE_URL в .env — ОТНОСИТЕЛЬНЫЙ путь: свежий клон поднимается без правок)
 bun run dev            # dev-сервер на http://localhost:3000
-bun test tests/jolda/  # 188 тестов, 12 файлов — все зелёные
+bun test tests/jolda/  # 247 тестов, 15 файлов — все зелёные
 bun run lint           # eslint
 bunx tsc --noEmit      # типы проверяются честно (ignoreBuildErrors удалён)
 ```
 
 - Dev-сервер поднимается на порту 3000.
-- База — SQLite в `db/custom.db`; `DATABASE_URL` в `.env` — относительный путь `file:../db/custom.db` (резолвится и Prisma CLI, и рантайм-клиент). Схема — Prisma: `PromiseRecord`, `AutopsyRecord`, `QueueReport` (`prisma/schema.prisma`).
-- Демо-путь работает без сети и без ключей: история «Худи из Иу» загружена сразу, полку считает локальный движок. LLM-функции опциональны и молча падают на шаблоны.
-- API обещаний: `POST /api/promises` (строгая zod-схема, запись НЕИЗМЕНЯЕМА — правка = новая версия с `parentPublicId`; повтор с тем же отпечатком идемпотентен), `GET /api/promises/[id]` — клиентское лицо по белому списку полей (без себестоимости, маржи и курсов). Публичного списка полных снимков НЕТ — он раскрывал бы чужие коммерческие данные. Вскрытия пишутся в `AutopsyRecord` через `POST /api/autopsies`. `GET /api` — честный индекс эндпоинтов (никаких «Hello, world» из шаблона), `robots.txt` закрывает `/api` от индексации. Архив обещаний экспортируется в CSV одной кнопкой (Excel-совместимый, UTF-8 BOM, точка с запятой).
+- База — SQLite в `db/custom.db`; `DATABASE_URL` в `.env` — относительный путь `file:../db/custom.db` (резолвится и Prisma CLI, и рантайм-клиент). Схема — Prisma: `PromiseRecord`, `AutopsyRecord`, `QueueReport`, `LedgerEvent` (хеш-цепочка паспорта), `Pool`/`PoolMember` (доска попутчиков).
+- Демо-путь работает без сети и без ключей: история «Худи из Иу» загружена сразу, полку считает локальный движок, доска попутчиков падает на локальную копию сида. LLM-функции опциональны и молча падают на шаблоны.
+- API обещаний: `POST /api/promises` (строгая zod-схема, запись НЕИЗМЕНЯЕМА — правка = новая версия с `parentPublicId`; повтор с тем же отпечатком идемпотентен), `GET /api/promises/[id]` — клиентское лицо по белому списку полей (без себестоимости, маржи и курсов). Паспорт: `GET /api/passport/[id]` (публичная проверка цепочки, без логина), `POST /api/passport/events` (6 типов событий, рейт-лимит), `POST /api/passport/tamper` (ДЕМО-правка базы для тампер-демо). Попутчики: `GET /api/pools` (приватный вид: только м³/кг/класс/окно), `POST /api/pools` (вступить, 409 при заполнении), `POST /api/pools/members` (выйти/opt-in/opt-out, 403 на чужую строку). Вскрытия пишутся в `AutopsyRecord` через `POST /api/autopsies` (+ событие `AUTOPSY_DONE` в паспорт). Архив обещаний экспортируется в CSV одной кнопкой (Excel-совместимый, UTF-8 BOM, точка с запятой).
 
 ## 4. Архитектура
 
@@ -52,12 +63,18 @@ src/
 ├─ engine/              # движок: чистые функции. Ноль React, ноль сети, ноль модели
 │  ├─ types.ts          # Shipment, WaterfallLine, RouteQuote, PromiseRecord — деньги в целых тенге
 │  ├─ money.ts          # округление один раз на строку, конвертация, отпечаток FNV-1a
-│  ├─ data.ts           # типизированный доступ к JSON; VERDICT_RANK; storyToShipment
+│  ├─ data.ts           # типизированный доступ к JSON; VERDICT_RANK; сбор по окнам дат
 │  ├─ duty.ts           # пошлина: pct / combined / zero-with-origin + окна действия тарифов (обе границы)
-│  ├─ vat.ts            # НДС 16% (лекарства 5%); база по ст. 466(1); призрак 12%
+│  ├─ vat.ts            # НДС по окну даты (12→16, фарма 5→10); база по ст. 466(1); призрак
 │  ├─ delay.ts          # стоимость опоздания по классу груза; сгорание продовольствия
 │  ├─ incoterms.ts      # EXW / FCA / DAP: кто платит строку и что входит в таможенную стоимость
-│  ├─ landed.ts         # водопад, вердикты, победитель; объёмный вес фрахта ≠ таможенный вес; справедливая доля терминала
+│  ├─ landed.ts         # водопад, вердикты, победитель (полка + деньги в пути); терминал = м³-доля контейнера; asOf
+│  ├─ crossover.ts      # при каком объёме партии ж/д оживает — свип тем же движком
+│  ├─ band.ts           # полоса цены P10/P50/P90 + безопасная цена — Монте-Карло по движку
+│  ├─ voi.ts            # «спросите сначала»: размах полки по каждому неизвестному полю
+│  ├─ timetravel.ts     # окна правил, тарифный обрыв, дрейф-реплей обещания
+│  ├─ pool.ts           # попутчики: м³-доли наибольшими остатками, соло против пула
+│  ├─ passport.ts       # хеш-цепочка событий: canonical JSON, SHA-256, проверка цепи
 │  ├─ preflight.ts      # какие документы останавливают фуру (состояние сертификата — доказательство)
 │  ├─ promise.ts        # заморозка на 48 ч с ЭФФЕКТИВНЫМИ допущениями; клиентское лицо — белый список
 │  ├─ autopsy.ts        # счёт против обещания: призраки, перевес, перерасчёт ПО ПРАВИЛАМ ОБЕЩАНИЯ
@@ -65,27 +82,34 @@ src/
 │  ├─ fork.ts           # развилка кодов ТН ВЭД — СВ текущей партии, только строки каталога
 │  ├─ decision.ts       # действие (брать/торг/ждать/отказ) + пороги бинарным поиском по движку
 │  ├─ sanitize.ts       # граница ИИ: белый список полей + числовая верность
-│  └─ montecarlo.ts     # P10/P50/P90; low/high = то же окно P10–P90 — один прогноз везде
+│  └─ montecarlo.ts     # P10/P50/P90 ETA + PRNG/нормальное распределение для полосы цены
 ├─ data/                # единственный источник ставок
 │  ├─ assumptions.json  # курсы-допущения, брокер, объёмный вес 1 м³ = 200 кг, отсрочка
 │  ├─ catalog.json      # 16 иллюстративных строк ТН ВЭД с окнами действия и пометкой предварительности классификации
-│  ├─ routes.json       # три коридора: фрахт, терминалы (+договорная ставка), доли в ТС, CO₂
+│  ├─ routes.json       # три коридора: фрахт (минимум ж/д 500 кг, pooled-ставка), терминалы (консигнация + м³-доля), CO₂
 │  ├─ corridors.json    # погода коридоров на 09.11.2026, Средний коридор — контекст
 │  ├─ stories.json      # три откалиброванные истории (состояние сертификата — машина состояний)
-│  ├─ invoices.json     # DEMO-счет для вскрытия (грязный и чистый)
-│  ├─ rules.ts          # нормативные правила с происхождением
+│  ├─ invoices.json     # DEMO-счета для вскрытия (грязный и чистый)
+│  ├─ pools.json        # DEMO-доска попутчиков: 3 пула, анонимные участники
+│  ├─ rules.ts          # нормативные правила с происхождением И ОКНАМИ ДЕЙСТВИЯ (2025/2026)
 │  └─ sources.ts        # реестр источников: точные ссылки на adilet/ЕЭК, дата, статус
 ├─ ai/
 │  └─ server.ts         # серверный мост к LLM; таймаут — настоящий (Promise.race, таймер в finally)
-├─ components/jolda/    # Стол, Решение, Развилка, Погода, Водопад, Обещание, Префлайт, Вскрытие, Жол
+├─ components/jolda/    # Стол, Решение, Полоса, Кроссовер, Развилка, Погода, Водопад,
+│                       # Обещание, Префлайт, «Спросите сначала», Попутчики, Паспорт,
+│                       # Вскрытие, Архив+Дрейф, Машина времени, Жол
 ├─ app/api/
-│  ├─ promises/         # POST (zod, неизменяемость) / GET [id] (клиентское лицо — белый список)
-│  ├─ autopsies/        # POST/GET — аудит-трейл вскрытий
-│  ├─ reports/          # POST/GET — сообщения об очереди (DEMO, не телеметрия) — лента видна в погоде
+│  ├─ promises/         # POST (zod, неизменяемость, + событие PROMISE_FROZEN в паспорт) / GET [id]
+│  ├─ passport/         # GET [id] — публичная проверка цепочки; events POST; tamper DEMO
+│  ├─ pools/            # GET — доска (приватный вид); POST — вступить; members — выйти/opt-in
+│  ├─ autopsies/        # POST/GET — аудит-трейл вскрытий (+ событие AUTOPSY_DONE)
+│  ├─ reports/          # POST/GET — сообщения об очереди (DEMO, не телеметрия)
 │  └─ ai/               # POST /api/ai/{extract,explain,jol,draft}; Жол — template-first
-└─ lib/                 # zustand-стор с persist в localStorage, Prisma-клиент (query-логи только в dev)
-tests/jolda/            # 188 тестов, 12 файлов: duty, vat, landed, autopsy, sanitize, preflight, core, smoke,
-                        # promise, montecarlo, decision, data-integrity
+└─ lib/                 # zustand-стор с persist, Prisma-клиент, sha256/hmac-помощники паспорта, pools-server
+
+├─ tests/jolda/         # 247 тестов, 15 файлов: duty, vat, landed, decision, features
+│                       # (crossover+band+voi+timetravel), pool, passport, autopsy,
+│                       # sanitize, preflight, core, smoke, promise, montecarlo, data-integrity
 ```
 
 ```mermaid
@@ -133,23 +157,26 @@ flowchart LR
 
 ## 6. Калибровка истории A — и честность терминальной строки
 
-История «Худи из Иу» — учебная, и числа подобраны под её урок: EXW 45 юаней и потолок 7 100 ₸ выбраны так, чтобы дешёвый по фрахту маршрут проигрывал по полке. Это калибровка входных данных, а не результата: победителя считает движок (`computeLanded` → ранг вердикта → полка → окно), в компоненте он не зашит.
+История «Худи из Иу» — учебная, и числа подобраны под её урок: EXW 45 юаней и потолок 7 100 ₸ выбраны так, чтобы дешёвый по килограмму маршрут проигрывал по полке на маленькой партии. Это калибровка входных данных, а не результата: победителя считает движок (`computeLanded` → ранг вердикта → полка с деньгами в пути → окно), в компоненте он не зашит.
 
-Почему ж/д проигрывает, по строкам (партия 200 шт / 180 кг):
+Почему ж/д проигрывает на 200 шт, по строкам (партия 200 шт / 180 кг / 0,9 м³):
 
 | Строка | Ж/д | Авто |
 |---|---|---|
-| Фрахт | 93 771 ₸ | 138 618 ₸ |
+| Фрахт (ж/д: минимум 500 кг × $1,15; авто: 180 кг × $1,70) | 260 475 ₸ | 138 618 ₸ |
 | Пошлина (€2,25/кг — одинаковый пол) | 200 475 ₸ | 200 475 ₸ |
-| НДС 16% | 140 451 ₸ | 145 800 ₸ |
-| Терминал (верхняя граница лотереи Достыка) | 106 455 ₸ | 31 710 ₸ |
+| НДС 16% | 164 456 ₸ | 145 800 ₸ |
+| Терминал (ж/д: $65 + 1,32% контейнера × верх вилки; авто: плоские $70) | 30 854 ₸ | 31 710 ₸ |
 | Последняя миля | 36 240 ₸ | 18 120 ₸ |
-| Итого партия | 1 216 249 ₸ | 1 173 127 ₸ |
-| Полка | 6 081 ₸/шт | 5 866 ₸/шт |
+| Итого партия | 1 333 357 ₸ | 1 173 127 ₸ |
+| Полка | 6 657 ₸/шт | 5 866 ₸/шт |
 
-Ж/д экономит 44 847 ₸ на фрахте и 5 349 ₸ на НДС (доля фрахта в ТС ниже) — и теряет 74 745 ₸ на терминале, 18 120 ₸ на последней миле и ещё на резерве срока. Специфическая пошлина одинакова: килограммы те же. Итог: полка выше на 215 ₸/шт, и при потолке 7 100 ж/д не продаётся.
+Переворачивает коридор не терминал, а МИНИМУМ ж/д: у железной дороги оплачиваемый вес считается от 500 кг, и партия 180 кг платит как 500. Килограмм ж/д дешевле ($1,15 против $1,70) — но не на этой партии. Отсюда два честных ответа движка вместо одного «ж/д плохо»:
 
-Честно про терминальную строку, потому что жюри спросит: вилка $205–235 — это ставка ЗА КОНТЕЙНЕР на DostykTransTerminal (перенаправление без согласия владельца — депутатский запрос, ноябрь 2026), а не «её объёмная доля». В неудачный месяц всю вилку кладут на партию — поэтому в полку мы кладём верх ($235 = 106 455 ₸) как жёсткую границу. Справедливая договорная ставка — $90 = 40 770 ₸ — показана рядом в водопаде и в карточке. Ползунок «Терминал Достыка» в «Что если» двигает строку от договорной ставки до лотереи: ниже ≈ $140 ж/д выигрывает по полке (5 753 против 5 866 — обе живые). Терминал — не фон истории, а её ость: ровно эта строка переворачивает вердикт, и мы говорим это вслух.
+- **Кроссовер** (`crossover.ts`): свип того же движка по размеру партии — ж/д оживает с **404 шт**. На графике видно, как минимум размазывается по штукам. Порог в панели «Решение» — тот же бинарный поиск по движку.
+- **Попутчики** (`pool.ts`): минимум и последняя миля делятся по м³-долям — в пуле 5,4 м³ её доля фрахта падает с 260 475 до 97 546 ₸, полка ж/д — с 6 657 до 5 574 ₸/шт, и вердикт переворачивается в ПРОДАЁТСЯ. Доли считает метод наибольших остатков: сумма частей РОВНО равна счёту контейнера, до тенге (тест это держит).
+
+Честно про терминальную строку, потому что жюри спросит: вилка $90–235 — это ставка ЗА КОНТЕЙНЕР на DostykTransTerminal (перенаправление без согласия владельца — депутатский запрос, ноябрь 2026), а не «её объёмная доля». Модель считает честно в обе стороны: терминал = $65 обработка консигнации на перегрузке колеи + (м³ партии / 68 м³ контейнера) × вилка. Для партии 0,9 м³ это 1,32% контейнера = $68,11 верх лотереи (30 854 ₸) против $66,12 договорной доли (29 985 ₸ — показана рядом). Объём неизвестен — консервативно кладём ВСЮ ставку на партию и показываем предупреждение VOLUME_UNKNOWN: «спросите кубы». Контейнер целиком на сборную партию больше не ложится — и в пулу, и в соло.
 
 Если вводные изменятся — изменится и результат. Панель «Что если» двигает EXW, потолок, курс, ж/д фрахт, брокера, верхнюю очередь и терминал Достыка — и показывает, при каком EXW полка ещё живая. Честно: то же самое сделает любой, кто откроет `stories.json`.
 
@@ -188,10 +215,10 @@ flowchart LR
 
 JOLDA («zholda», Kazakh for «on the road») is a shelf-price calculator for small wholesale importers in Shymkent, built for hackathon.kz Track 01 Case 1. The user is Aigerim, ~30, who runs a small wholesale business with an Instagram shop and a Kaspi shelf. Her pain: she cannot know the real per-unit cost on her shelf until money has already left her account.
 
-She pastes a supplier message (Chinese, Uzbek, WhatsApp tone — as is). In two minutes JOLDA shows: the per-unit shelf price in tenge, which of the three corridors (China rail via Dostyk, China truck via Khorgos, Uzbekistan truck via Konysbayeva/Kaplanbek) wins this week, which document will stop the truck at the border, a decision panel with action (buy/negotiate/wait/pass) and the thresholds that flip it — and a frozen 48-hour client promise with a checksum. After the trip, the forwarder's invoice is autopsied against the promise: phantom lines, weight overage, totals that don't add up — each flag with a likely cause for the talk.
+She pastes a supplier message (Chinese, Uzbek, WhatsApp tone — as is). In two minutes JOLDA shows: the per-unit shelf price in tenge, which of the three corridors (China rail via Dostyk, China truck via Khorgos, Uzbekistan truck via Konysbayeva/Kaplanbek) wins this week, which document will stop the truck at the border, a decision panel with action (buy/negotiate/wait/pass) and the thresholds that flip it — and a frozen 48-hour client promise with a checksum. Beyond the core: a size-crossover chart (rail comes alive from 404 pcs — the 500-kg minimum is the story, not the terminal), a P10/P50/P90 price band with a safe quote (Monte Carlo on the same engine; rules never vary — they are records), value-of-information questions for the supplier ranked by tenge swing (no digits in the question text), an LCL pooling board ("carpool for containers": cbm shares by largest-remainder method, privacy by construction — no prices, no names; her rail shelf drops 6,657 → 5,574 ₸/pc and flips NO-SELL to SELLS), a time machine (rules are dated records: VAT 12% before 2026 and 16% after, fee by year; a tariff-cliff badge when the arrival window straddles a rule boundary — +567 ₸ across 1 Nov 2026), a tamper-evident shipment passport (SHA-256 hash chain per event, HMAC-signed head, a live tamper demo that turns the badge red), and a drift monitor that replays frozen promises under today's rules (HOLDING / AT RISK / DEAD with line-by-line deltas). After the trip, the forwarder's invoice is autopsied against the promise: phantom lines, weight overage, totals that don't add up — each flag with a likely cause for the talk.
 
-The engine (`src/engine`) is pure TypeScript with zero React and zero network; rates live only in `src/data` (versioned JSON + `rules.ts` with provenance). The LLM reads, but never computes: a whitelist sanitizer strips any rate it tries to invent, numeric-faithfulness checks reject texts with unknown numbers, Zhol answers from an engine-drafted template it may only rephrase, and every demo click works with the LLM off. Money policy: one rounding per line, totals are sums of rounded lines. Freight is charged on volumetric weight (1 m³ = 200 kg, model) while specific €/kg duty stays on actual weight. Key regulation modeled: import VAT 16% since Jan 2026 (was 12% — the ghost line shows the exact delta), declaration fee 25,950 ₸ = 6 MRP inside the VAT base per art. 466(1), apparel combined duties (15% but not less than €1.50–2.25/kg) from 1 Nov 2026 to 30 Sep 2027. The Dostyk terminal range is honestly labeled: the shelf carries the harsh lottery bound, the fair contract rate is shown alongside, and a slider exposes the flip.
+The engine (`src/engine`) is pure TypeScript with zero React and zero network; rates live only in `src/data` (versioned JSON + `rules.ts` with provenance). The LLM reads, but never computes: a whitelist sanitizer strips any rate it tries to invent, numeric-faithfulness checks reject texts with unknown numbers, Zhol answers from an engine-drafted template it may only rephrase, and every demo click works with the LLM off. Money policy: one rounding per line, totals are sums of rounded lines. Freight is charged on volumetric weight (1 m³ = 200 kg, model) while specific €/kg duty stays on actual weight; the Dostyk terminal is a per-consignment fee plus the cbm share of the container spread (never the whole container on one small batch), and rail has a 500-kg chargeable minimum — which is exactly what the crossover chart and the pooling board resolve. Key regulation modeled: import VAT 16% since Jan 2026 (was 12% — the ghost line shows the exact delta), declaration fee 25,950 ₸ = 6 MRP inside the VAT base per art. 466(1), apparel combined duties (15% but not less than €1.50–2.25/kg) from 1 Nov 2026 to 30 Sep 2027. Winner ranking is cash-adjusted: verdict rank, then shelf + cost of capital in transit, then the tighter window.
 
-Stack: Next.js 16 App Router, TypeScript, Tailwind CSS 4 + shadcn/ui (paper/ink token palette, Unbounded for shelf prices, Golos Text for UI), Prisma + SQLite, Zustand + localStorage, z-ai-web-dev-sdk server-side only. Run: `bun install && bun run db:push && bun run dev` (port 3000); `bun test tests/jolda/` — 188 tests in 12 files, all green. Docs: [PITCH.md](PITCH.md), [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), [docs/DEFENSE.md](docs/DEFENSE.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+Stack: Next.js 16 App Router, TypeScript, Tailwind CSS 4 + shadcn/ui (paper/ink token palette, Unbounded for shelf prices, Golos Text for UI), Prisma + SQLite, Zustand + localStorage, z-ai-web-dev-sdk server-side only. Run: `bun install && bun run db:push && bun run dev` (port 3000); `bun test tests/jolda/` — 247 tests in 15 files, all green. Docs: [PITCH.md](PITCH.md), [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), [docs/DEFENSE.md](docs/DEFENSE.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 Every output is labeled an informational estimate, not customs advice. The product deliberately refuses to help under-declare or misclassify, never files declarations, never calls itself real-time.

@@ -13,7 +13,7 @@ import type { Locale } from "@/copy";
 import type { PromiseRecord, Shipment, PostId } from "@/engine";
 import { STORIES, storyToShipment, getStory } from "@/engine";
 
-export type ViewId = "desk" | "corridor" | "autopsy" | "method" | "archive";
+export type ViewId = "desk" | "corridor" | "autopsy" | "method" | "archive" | "pool" | "passport";
 
 export interface WhatIf {
   usdKzt: number | null;

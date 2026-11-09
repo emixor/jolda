@@ -7,7 +7,7 @@ import corridorsJson from "@/data/corridors.json";
 import catalogJson from "@/data/catalog.json";
 import storiesJson from "@/data/stories.json";
 import invoicesJson from "@/data/invoices.json";
-import { RULES } from "@/data/rules";
+import { RULES, isRuleActive } from "@/data/rules";
 import type {
   CatalogRow,
   CurrencyCode,
@@ -66,6 +66,8 @@ export interface RouteDef {
     containerLikeNote?: string;
     flatUsdUnder1500kg?: number;
     usdPerKgOver1500?: number;
+    /** Тариф консолидации: цена/кг для пула от 1000 кг оплачиваемого веса. */
+    pooledUsdPerKgOver1000?: number;
   };
   terminal: {
     kind: "range" | "flat" | "queue";
@@ -76,6 +78,10 @@ export interface RouteDef {
     usdPerQueueHour?: number;
     /** Договорная (справедливая) ставка терминала, USD — для честной подписи к вилке. */
     contractUsd?: number;
+    /** Обработка консигнации на перегрузке — плоско на партию, USD. */
+    perConsignmentUsd?: number;
+    /** Ёмкость контейнера (м³) для пропорции «м³-доля контейнерной вилки». */
+    containerCbm?: number;
     note: string;
   };
   borderPostId?: string;
@@ -158,14 +164,39 @@ export const INVOICES = invoicesJson as {
  * Сбор за декларацию — ЕДИНСТВЕННАЯ точка правды: реестр правил.
  * В движке не осталось литералов «25950»: landed/autopsy/fork читают отсюда,
  * а тест данных сверяет движок с реестром. Модель и «что-если» его не меняют.
+ *
+ * Правило — запись с окном действия: asOf решает, какое окно считать.
+ * Дата не передана — сегодняшнее окно (2026). Дата вне известных окон —
+ * честный отказ: движок не extrapolирует ставку сбора в неизвестность.
  */
-export function declarationFeeKzt(): number {
-  const fee = RULES.declarationFee.value;
+export class FeeWindowError extends Error {}
+
+export function declarationFeeKzt(asOfIso?: string): number {
+  const asOf = asOfIso ?? ASSUMPTIONS.asOf;
+  const candidates = [RULES.declarationFee2025, RULES.declarationFee].filter(
+    (r) => isRuleActive(r, asOf),
+  );
+  const rule = candidates[candidates.length - 1];
+  if (!rule) {
+    throw new FeeWindowError(
+      `Сбор за декларацию на дату ${asOf} неизвестен: вне окон правил (известно: 2025, 2026+). Движок не экстраполирует — уточните сбор у брокера.`,
+    );
+  }
+  const fee = rule.value;
   if (typeof fee !== "number" || !Number.isFinite(fee) || fee <= 0) {
     // Реестр сломан — это ошибка данных, а не повод молча считать ноль.
-    throw new Error("RULES.declarationFee.value is not a positive number");
+    throw new Error("declaration fee rule value is not a positive number");
   }
   return Math.round(fee);
+}
+
+/** Сбор по окну — для UI «машины времени»: какое окно действует на дату. */
+export function declarationFeeRuleId(asOfIso?: string): string {
+  const asOf = asOfIso ?? ASSUMPTIONS.asOf;
+  const candidates = [RULES.declarationFee2025, RULES.declarationFee].filter(
+    (r) => isRuleActive(r, asOf),
+  );
+  return candidates[candidates.length - 1]?.id ?? "";
 }
 export const CORRIDORS = corridorsJson as {
   asOf: string;

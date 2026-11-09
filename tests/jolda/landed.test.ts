@@ -20,11 +20,14 @@ describe("landed: cheapest freight loses on story A", () => {
   const rail = landed.quotes.find((q) => q.routeId === "cn-rail")!;
   const truck = landed.quotes.find((q) => q.routeId === "cn-truck")!;
 
-  test("rail has the cheapest freight", () => {
-    expect(rail.freightKzt).toBeLessThan(truck.freightKzt);
+  test("rail pays the 500-kg minimum: at 180 kg its freight is MORE expensive than truck", () => {
+    // Новый поворот честной модели: килограмм ж/д дешевле ($1,15 против $1,70),
+    // но минимум оплачиваемого веса — 500 кг. Партия 180 кг платит как 500.
+    expect(rail.freightKzt).toBe(Math.round(1.15 * 500 * 453));
+    expect(rail.freightKzt).toBeGreaterThan(truck.freightKzt);
   });
 
-  test("rail does NOT win: terminal lottery + combined duty + 16% VAT kill the shelf", () => {
+  test("rail does NOT win: the rail minimum + longer transit kill the shelf at this size", () => {
     expect(rail.isWinner).toBe(false);
     expect(truck.isWinner).toBe(true);
     expect(truck.shelfCostPerUnit).toBeLessThan(rail.shelfCostPerUnit);
@@ -38,7 +41,7 @@ describe("landed: cheapest freight loses on story A", () => {
     expect(rail.suggestedPrice).toBeGreaterThan(7100 * 1.05);
   });
 
-  test("waterfall shows the terminal lottery as a range, shelf uses the upper bound", () => {
+  test("waterfall shows the terminal share as a range, shelf uses the upper bound on the share", () => {
     const terminal = rail.waterfall.find((l) => l.key === "terminal")!;
     expect(terminal.rangeMinKzt).toBeDefined();
     expect(terminal.rangeMaxKzt).toBeDefined();
@@ -206,27 +209,45 @@ describe("landed: volumetric weight vs customs weight (два разных ки�
   });
 });
 
-describe("landed: terminal lottery is honest about the fair share", () => {
+describe("landed: terminal share is honest — м³-доля контейнера, не весь контейнер", () => {
   const story = getStory("hoodies")!;
   const ship = storyToShipment(story);
 
-  test("default shelf keeps the harsh upper bound; fair (contract) share is shown alongside", () => {
+  test("shelf keeps the upper bound ON THE SHARE; fair (contract) share shown alongside", () => {
     const rail = computeLanded(ship).quotes.find((q) => q.routeId === "cn-rail")!;
-    expect(rail.terminalKzt).toBe(Math.round(235 * 453)); // верх лотереи
-    expect(rail.terminalFairKzt).toBe(Math.round(90 * 453)); // договорная доля
+    // Терминал = $65 обработка консигнации + (0,9 м³ / 68 м³) × вилка $90–235.
+    // Вся ставка контейнера больше НЕ ложится на партию 0,9 м³.
+    const share = 0.9 / 68;
+    expect(rail.terminalKzt).toBe(Math.round((65 + share * 235) * 453));
+    expect(rail.terminalFairKzt).toBe(Math.round((65 + share * 90) * 453));
+    expect(rail.terminalSharePct).toBeCloseTo(share, 6);
+    expect(rail.terminalKzt).toBeLessThan(Math.round(100 * 453)); // не «весь контейнер»
     const line = rail.waterfall.find((l) => l.key === "terminal")!;
-    expect(line.fairKzt).toBe(Math.round(90 * 453));
+    expect(line.fairKzt).toBe(Math.round((65 + share * 90) * 453));
     expect(line.rangeMinKzt).toBeDefined();
     expect(line.rangeMaxKzt).toBeDefined();
   });
 
-  test("«что если» на терминале меняет победителя: договорная ставка разворачивает итог на ж/д", () => {
-    const flipped = computeLanded(ship, { railTerminalUsd: 90 });
-    const rail = flipped.quotes.find((q) => q.routeId === "cn-rail")!;
-    const winner = flipped.quotes.find((q) => q.isWinner)!;
-    expect(rail.terminalKzt).toBe(Math.round(90 * 453));
-    expect(winner.routeId).toBe("cn-rail");
-    expect(rail.verdict).toBe("TIGHT"); // и полка живая
+  test("unknown volume keeps the full container fee — with a visible warning, not silently", () => {
+    const noVol = computeLanded({ ...ship, volumeM3: null });
+    const rail = noVol.quotes.find((q) => q.routeId === "cn-rail")!;
+    expect(rail.terminalSharePct).toBeNull();
+    expect(rail.terminalKzt).toBe(Math.round((65 + 235) * 453)); // вся вилка на партию
+    expect(rail.warnings.find((w) => w.code === "VOLUME_UNKNOWN")).toBeDefined();
+  });
+
+  test("объём переворачивает коридор: на 500 шт ж/д дешевле авто по полке", () => {
+    const bigger = computeLanded({
+      ...ship,
+      pieces: 500,
+      chargeableKg: 450,
+      volumeM3: 2.25,
+      goodsValue: 500 * 45,
+    });
+    const rail = bigger.quotes.find((q) => q.routeId === "cn-rail")!;
+    const truck = bigger.quotes.find((q) => q.routeId === "cn-truck")!;
+    expect(rail.shelfCostPerUnit).toBeLessThan(truck.shelfCostPerUnit);
+    expect(bigger.winnerRouteId).toBe("cn-rail");
   });
 });
 

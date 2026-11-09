@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { appendEvent } from "@/lib/passport-server";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,20 @@ export async function POST(req: NextRequest) {
         dutyGapKzt: Math.round(a.dutyGapKzt),
       },
     });
+
+    // Паспорт груза: вскрытие — событие цепочки. Провал паспорта не должен
+    // ломать запись вскрытия — try/catch обязателен.
+    try {
+      await appendEvent(a.promisePublicId, "AUTOPSY_DONE", {
+        promisePublicId: a.promisePublicId,
+        flagCodes: a.flagCodes,
+        netShiftedKzt: Math.round(a.netShiftedKzt),
+        dutyGapKzt: Math.round(a.dutyGapKzt),
+      });
+    } catch (pe) {
+      console.error("passport AUTOPSY_DONE append failed", pe);
+    }
+
     return NextResponse.json({ ok: true, id: row.id });
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
