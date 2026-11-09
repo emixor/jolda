@@ -86,11 +86,46 @@ export function sanitizeExtract(raw: unknown): ExtractDraft {
   return out;
 }
 
+/** Токен числа в тексте: целое с разделителями разрядов или десятичное. */
+const NUM_TOKEN = String.raw`\d+(?:[.,]\d+)?(?:[\s\u00a0\u2009]\d{3})*`;
+/** Валютные маркеры: ₸, $, €, ¥, KZT, USD, EUR, тенге, тг, юан(ь/ей/я), сум. Границы слов — чтобы «сумки» и «итог» не были деньгами. */
+const CUR_MARK = String.raw`₸|KZT|тенге|(?<![a-zа-яё])тг|USD|EUR|юан(?:ь|ей|я)?(?![а-яё])|сум(?:ов|а)?(?![а-яё])|[$€¥]`;
+
+/** Все представления одного числа, которые модель могла написать в тексте. */
+function numberVariants(raw: string): Set<string> {
+  const out = new Set<string>();
+  const clean = raw.replace(/[\s\u00a0\u2009]/g, "");
+  out.add(raw.trim());
+  out.add(clean);
+  out.add(clean.replace(",", "."));
+  const parsed = Number(clean.replace(",", "."));
+  if (Number.isFinite(parsed)) {
+    out.add(String(parsed));
+    out.add(String(Math.round(parsed)));
+    out.add(String(Math.round(parsed)).replace(/\B(?=(\d{3})+(?!\d))/g, " "));
+    out.add(String(Math.round(parsed)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u2009"));
+  }
+  return out;
+}
+
+/** Есть ли хотя бы одно представление токена среди известных чисел. */
+function anyVariantKnown(raw: string, known: Set<string>): boolean {
+  for (const v of numberVariants(raw)) if (known.has(v)) return true;
+  return false;
+}
+
 /**
  * Числовая верность: все числа в тексте модели должны найтись среди
  * «известных» чисел результата (после нормализации формата).
  * Не нашлось — текст выбрасывается, показываем шаблон.
- * Порог: числа больше 99 обязаны существовать; проценты и даты — как есть.
+ *
+ * Два порога честности:
+ *  1. Проценты и деньги — ЛЮБОЙ размер обязан существовать в known.
+ *     «Пошлина 10%, НДС 5%» — это подмена ставки, а не мелкая деталь:
+ *     ставки и сборы модель называть не имеет права вовсе, кроме
+ *     тех, что посчитал движок (16% в known — можно, 10% — нет).
+ *  2. Прочие числа: трёхзначные и больше обязаны существовать;
+ *     даты, счёт дней и «сколько маршрутов» (≤99 без % и валюты) — как есть.
  */
 export function isNumericallyFaithful(
   text: string,
@@ -99,15 +134,34 @@ export function isNumericallyFaithful(
   const known = new Set<string>();
   for (const n of knownNumbers) {
     if (typeof n === "number") {
-      known.add(String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " "));
-      known.add(String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u2009"));
-      known.add(String(Math.round(n)));
+      for (const v of numberVariants(String(n))) known.add(v);
       known.add(String(n).replace(".", ","));
     } else {
       known.add(n);
     }
   }
-  // Числа в тексте: целые (возможно с разделителями разрядов) и «12,5%»
+
+  // 1) Проценты: «16%», «12,5 %» — размер не важен.
+  const pctRe = new RegExp(`${NUM_TOKEN}\\s*%`, "g");
+  for (const m of text.matchAll(pctRe)) {
+    const token = m[0].replace(/\s*%$/, "").trim();
+    if (Number(token.replace(/[\s\u00a0\u2009]/g, "").replace(",", ".")) === 0) continue;
+    if (!anyVariantKnown(token, known)) return false;
+  }
+
+  // 1) Деньги: «106 455 ₸», «$235», «2,25 €/кг», «9000 сум», «45 юаней» — в любую сторону.
+  const curRe = new RegExp(
+    String.raw`(?:${CUR_MARK})\s*(${NUM_TOKEN})|(${NUM_TOKEN})\s*(?:${CUR_MARK})`,
+    "gi",
+  );
+  for (const m of text.matchAll(curRe)) {
+    const token = (m[1] ?? m[2]).trim();
+    const parsed = Number(token.replace(/[\s\u00a0\u2009]/g, "").replace(",", "."));
+    if (Number.isFinite(parsed) && parsed === 0) continue;
+    if (!anyVariantKnown(token, known)) return false;
+  }
+
+  // 2) Прочие числа: сотни и больше обязаны существовать.
   const nums = text.match(/\d[\d\s\u00a0\u2009.,]*/g) ?? [];
   for (const raw of nums) {
     const cleaned = raw.replace(/[\s\u00a0\u2009]/g, "").replace(/[.,]%$/, "");
@@ -127,21 +181,44 @@ export function isNumericallyFaithful(
   return true;
 }
 
+/**
+ * Собрать числа из произвольного текста (контекста расчёта) — для проверки
+ * верности ответа Жола. Десятичные парсятся честно: «2,25» — это 2,25, не 225.
+ */
+export function collectNumbers(text: string): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(new RegExp(NUM_TOKEN, "g"))) {
+    const parsed = parseDecimalNumber(m[0]);
+    if (Number.isFinite(parsed)) out.push(parsed);
+  }
+  return out;
+}
+
 /** Детерминированный парсер сообщения поставщика — офлайн-фолбэк извлечения. */
 export function deterministicExtract(text: string): ExtractDraft {
   const out: ExtractDraft = {};
   const t = text.toLowerCase();
 
-  if (/yiwu|ииу|китай|china|гуанчжоу|guangzhou|alibaba|1688|weixin|wechat/.test(t)) out.origin = "CN";
-  if (/ташкент|tashkent|узбекистан|uzbek|самарканд|samarkand|бекабад|сум/.test(t)) out.origin = "UZ";
+  // «Иу» — два символа, ловим только как отдельное слово: «из Иу», «Иу, Китай».
+  if (
+    /yiwu|китай|china|гуанчжоу|guangzhou|alibaba|1688|weixin|wechat|(?:^|[^a-zа-яё])иу(?![a-zа-яё])/.test(
+      t,
+    )
+  )
+    out.origin = "CN";
+  // «сум» — валюта и страна, но не «сумки»: границы обязательны.
+  if (/ташкент|tashkent|узбекистан|uzbek|самарканд|samarkand|бекабад|сум(?![а-яё])/.test(t))
+    out.origin = "UZ";
 
+  // Число-у-единицы: «2024, 300 pcs» — штук 300, а не 2024,3: токен —
+  // десятичное или целое с разрядами, но НЕ арифметика через запятую.
   // Граница после единицы — lookahead, а не \b: кириллица не входит в \w,
   // и «800 кг» с \b молча не матчилось бы.
-  const pieces = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:pcs|шт|штук|пар)(?![a-zа-яё])/);
+  const pieces = t.match(new RegExp(`(${NUM_TOKEN})\\s*(?:pcs|шт|штук|пар)(?![a-zа-яё])`));
   if (pieces) out.pieces = parseDecimalNumber(pieces[1]);
-  const kg = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:kg|кг|килограмм)(?![a-zа-яё])/);
+  const kg = t.match(new RegExp(`(${NUM_TOKEN})\\s*(?:kg|кг|килограмм)(?![a-zа-яё])`));
   if (kg) out.chargeableKg = parseDecimalNumber(kg[1]);
-  const vol = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:cbm|м3|м³|m3|куб)(?![a-zа-яё])/);
+  const vol = t.match(new RegExp(`(${NUM_TOKEN})\\s*(?:cbm|м3|м³|m3|куб)(?![a-zа-яё])`));
   if (vol) {
     const v = parseDecimalNumber(vol[1]);
     if (Number.isFinite(v) && v > 0 && v < 1000) out.volumeM3 = Math.round(v * 100) / 100;

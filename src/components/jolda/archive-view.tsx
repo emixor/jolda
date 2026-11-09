@@ -10,8 +10,61 @@ import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle } from "./bits";
 import { Button } from "@/components/ui/button";
-import { Trash2, FileSearch, Check } from "lucide-react";
+import { Trash2, FileSearch, Check, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "@/hooks/use-toast";
+
+/** CSV-экспорт архива: даты, коды, цены, отпечатки — для Excel и разговора с брокером. */
+function exportCsv(promises: PromiseRecord[]): void {
+  const header = [
+    "publicId",
+    "version",
+    "parentPublicId",
+    "создано",
+    "действительно до",
+    "история",
+    "ТН ВЭД",
+    "маршрут",
+    "пост",
+    "полка ₸/ед",
+    "клиенту ₸/ед",
+    "партия ₸",
+    "отпечаток",
+  ];
+  const esc = (v: string | number | null) => {
+    const s = String(v ?? "");
+    return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = promises.map((p) =>
+    [
+      p.publicId,
+      p.version,
+      p.parentPublicId ?? "",
+      p.createdAtIso,
+      p.validUntilIso,
+      p.shipment.storyId ?? "",
+      p.catalogRow.tnved,
+      p.routeId,
+      p.postId ?? "",
+      p.shelfCostPerUnit,
+      p.clientPrice,
+      p.totalKzt,
+      p.fingerprint,
+    ]
+      .map(esc)
+      .join(";"),
+  );
+  const csv = "\uFEFF" + [header.join(";"), ...rows].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `jolda-promises-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 export function ArchiveView() {
   const locale = useJolda((s) => s.locale);
@@ -37,7 +90,23 @@ export function ArchiveView() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <SectionTitle right={<span className="text-[11px] text-ink-soft normal-case font-normal">{c.archive.localOnly}</span>}>
+      <SectionTitle
+        right={
+          <span className="flex items-center gap-3 text-[11px] text-ink-soft normal-case font-normal">
+            <button
+              type="button"
+              onClick={() => {
+                exportCsv(promises);
+                toast({ title: c.archive.csvDone });
+              }}
+              className="flex items-center gap-1 hover:text-ink transition-colors"
+            >
+              <Download className="size-3" /> {c.archive.csv}
+            </button>
+            <span className="hidden sm:inline">{c.archive.localOnly}</span>
+          </span>
+        }
+      >
         {c.archive.title}
       </SectionTitle>
       <ul className="space-y-2">

@@ -12,6 +12,10 @@ import {
   STORIES,
   INVOICES,
   ASSUMPTIONS,
+  declarationFeeKzt,
+  computeLanded,
+  getStory,
+  storyToShipment,
 } from "@/engine";
 
 describe("sources registry", () => {
@@ -245,5 +249,23 @@ describe("assumptions", () => {
     expect(ASSUMPTIONS.fx.label).toContain("допущение");
     expect(ASSUMPTIONS.brokerFeeKzt).toBe(45000);
     expect(ASSUMPTIONS.promiseValidHours).toBe(48);
+  });
+});
+
+describe("fee registry: сбор живёт в одном месте", () => {
+  test("движок берёт сбор из реестра RULES, а не из литералов (Qwen B1)", () => {
+    expect(declarationFeeKzt()).toBe(RULES.declarationFee.value);
+    expect(declarationFeeKzt()).toBe(25_950);
+    // И движок реально его использует: строка сбора в водопаде = реестр.
+    const story = getStory("hoodies")!;
+    const landed = computeLanded(storyToShipment(story));
+    const cn = landed.quotes.find((q) => q.routeId === "cn-truck")!;
+    expect(cn.feeKzt).toBe(declarationFeeKzt());
+  });
+
+  test("Kaplanbek: окно очереди честно подписано «модель» — наблюдений нет (Qwen B2)", () => {
+    const kaplanbek = CORRIDORS.posts.find((p) => p.id === "kaplanbek")!;
+    expect(kaplanbek.confidence).toBe("model");
+    expect(kaplanbek.summary).toContain("модель");
   });
 });

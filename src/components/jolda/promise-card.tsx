@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Check, Copy, Eye, EyeOff, Link2, Snowflake } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Link2, MessageCircle, Printer, Snowflake } from "lucide-react";
 
 export function PromiseCard({
   shipment,
@@ -134,6 +134,18 @@ export function PromiseCard({
     } catch {
       toast({ title: url });
     }
+  };
+
+  /** WhatsApp — клиентское лицо (без маржи и себестоимости) + ссылка. */
+  const shareWhatsApp = () => {
+    if (!effectiveRecord) return;
+    const text = promiseClientText(effectiveRecord, effectiveRecord.catalogRow.nameRu);
+    const url = `${window.location.origin}/?promise=${effectiveRecord.publicId}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
   };
 
   const marginPct =
@@ -251,6 +263,21 @@ export function PromiseCard({
               className="h-9 border-line bg-transparent hover:bg-accent text-xs"
             >
               <Link2 className="size-3.5" /> {c.promise.share}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={shareWhatsApp}
+              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+            >
+              <MessageCircle className="size-3.5" /> {c.promise.whatsapp}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => window.print()}
+              title={c.promise.printNote}
+              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+            >
+              <Printer className="size-3.5" /> {c.promise.print}
             </Button>
             {priceDirty ? (
               <Button

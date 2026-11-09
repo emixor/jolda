@@ -23,7 +23,7 @@ JOLDA: вставь сообщение поставщика — через дв�
 6. Префлайт: что остановит фуру — инвойс и упаковочный лист (веса в пределах 3%), договор, фото до погрузки. «Не знаю» считается риском, а не зачётом.
 7. Календарь кошелька: поставщику — сегодня (EXW), пошлина + НДС + сбор — до выпуска, брокер и последняя миля — день X (по P90). Рядом «деньги спят»: сколько стоит цикл партии (цент окна P10–P90).
 8. Панель «Решение»: не только вердикт, а действие — ТОРГ — и пороги, которые переворачивают решение: максимальная цена поставщика (46,35 ¥), курс (496 ₸), терминал Достыка ($140 — ниже договорной ставки ж/д выигрывает). Пороги считает движок бинарным поиском, не таблица.
-9. «Заморозить обещание»: текст для WhatsApp без себестоимости и маржи, окно прибытия P10–P90 (то же, что в карточке маршрута), отпечаток, 48 часов от реального времени клика. Если цена с маржой не влезает в потолок — клиенту уходит сам потолок (7 100). Смена цены — новая версия v2 с новым отпечатком и родительской ссылкой.
+9. «Заморозить обещание»: текст для WhatsApp без себестоимости и маржи, окно прибытия P10–P90 (то же, что в карточке маршрута), отпечаток, 48 часов от реального времени клика. Если цена с маржой не влезает в потолок — клиенту уходит сам потолок (7 100). Рядом — кнопки «Отправить в WhatsApp» (wa.me, клиентское лицо), «Печать / PDF» (белый лист без навигации) и ссылка на обещание. Смена цены — новая версия v2 с новым отпечатком и родительской ссылкой.
 10. Вскрытие: счёт FF-112 от «Arba Freight». Призраки на 37 000 ₸, терминал выше обещанного, вес 191 кг вместо 180, итог не равен сумме строк — и вероятная причина каждого флага для разговора с экспедитором.
 11. Спросить Жола: «Почему ж/д дешевле по фрахту, но дороже по полке?» — Жол отвечает черновиком движка, перефразированным моделью: терминальная вилка и НДС, пошлина одинакова. Своих цифр у Жола нет — и подменить цифры черновика модель не может.
 
@@ -35,7 +35,7 @@ JOLDA: вставь сообщение поставщика — через дв�
 bun install            # зависимости
 bun run db:push        # создаст SQLite-базу db/custom.db (строка DATABASE_URL в .env — ОТНОСИТЕЛЬНЫЙ путь: свежий клон поднимается без правок)
 bun run dev            # dev-сервер на http://localhost:3000
-bun test tests/jolda/  # 174 теста, 12 файлов — все зелёные
+bun test tests/jolda/  # 188 тестов, 12 файлов — все зелёные
 bun run lint           # eslint
 bunx tsc --noEmit      # типы проверяются честно (ignoreBuildErrors удалён)
 ```
@@ -43,7 +43,7 @@ bunx tsc --noEmit      # типы проверяются честно (ignoreBui
 - Dev-сервер поднимается на порту 3000.
 - База — SQLite в `db/custom.db`; `DATABASE_URL` в `.env` — относительный путь `file:../db/custom.db` (резолвится и Prisma CLI, и рантайм-клиент). Схема — Prisma: `PromiseRecord`, `AutopsyRecord`, `QueueReport` (`prisma/schema.prisma`).
 - Демо-путь работает без сети и без ключей: история «Худи из Иу» загружена сразу, полку считает локальный движок. LLM-функции опциональны и молча падают на шаблоны.
-- API обещаний: `POST /api/promises` (строгая zod-схема, запись НЕИЗМЕНЯЕМА — правка = новая версия с `parentPublicId`; повтор с тем же отпечатком идемпотентен), `GET /api/promises/[id]` — клиентское лицо по белому списку полей (без себестоимости, маржи и курсов). Публичного списка полных снимков НЕТ — он раскрывал бы чужие коммерческие данные. Вскрытия пишутся в `AutopsyRecord` через `POST /api/autopsies`.
+- API обещаний: `POST /api/promises` (строгая zod-схема, запись НЕИЗМЕНЯЕМА — правка = новая версия с `parentPublicId`; повтор с тем же отпечатком идемпотентен), `GET /api/promises/[id]` — клиентское лицо по белому списку полей (без себестоимости, маржи и курсов). Публичного списка полных снимков НЕТ — он раскрывал бы чужие коммерческие данные. Вскрытия пишутся в `AutopsyRecord` через `POST /api/autopsies`. `GET /api` — честный индекс эндпоинтов (никаких «Hello, world» из шаблона), `robots.txt` закрывает `/api` от индексации. Архив обещаний экспортируется в CSV одной кнопкой (Excel-совместимый, UTF-8 BOM, точка с запятой).
 
 ## 4. Архитектура
 
@@ -84,7 +84,7 @@ src/
 │  ├─ reports/          # POST/GET — сообщения об очереди (DEMO, не телеметрия) — лента видна в погоде
 │  └─ ai/               # POST /api/ai/{extract,explain,jol,draft}; Жол — template-first
 └─ lib/                 # zustand-стор с persist в localStorage, Prisma-клиент (query-логи только в dev)
-tests/jolda/            # 174 теста, 12 файлов: duty, vat, landed, autopsy, sanitize, preflight, core, smoke,
+tests/jolda/            # 188 тестов, 12 файлов: duty, vat, landed, autopsy, sanitize, preflight, core, smoke,
                         # promise, montecarlo, decision, data-integrity
 ```
 
@@ -157,11 +157,11 @@ flowchart LR
 
 Модель читает, правила считают. Формально:
 
-- Модель может: извлечь поля из сообщения поставщика (белый список полей, всё чужое выбрасывается), объяснить развилку в двух предложениях, переписать абзац вскрытия и черновик письма об опоздании (числовая верность обязательна — каждое число больше 99 должно существовать в переданных фактах, иначе текст заменяется шаблоном), ответить как Жол — только ПЕРЕФРАЗИРОВАВ черновик движка, не меняя ни одной цифры.
+- Модель может: извлечь поля из сообщения поставщика (белый список полей, всё чужое выбрасывается), объяснить развилку в двух предложениях, переписать абзац вскрытия и черновик письма об опоздании (числовая верность обязательна: ставки и деньги — ЛЮБОЙ размер — обязаны существовать в переданных фактах, остальные числа — от сотни; иначе текст заменяется шаблоном), ответить как Жол — только ПЕРЕФРАЗИРОВАВ черновик движка, не меняя ни одной цифры.
 - Модель не может: выдать ставку пошлины, НДС, сбор или курс, выбрать маршрут, вставить код вне `catalog.json`, быть необходимой для хоть одного клика в демо.
 - LLM живёт только на сервере (`z-ai-web-dev-sdk` в `/api/ai/*`). SDK недоступен или молчит дольше таймаута (настоящий `Promise.race`, не декоративный) → тихий `null` → интерфейс показывает шаблоны движка. Жюри не должно видеть «API key missing».
 - Жол работает template-first: клиентский движок строит правильный ответ, модель делает его живее. Провал числовой верности — в чат уходит сам черновик: правильный текст вместо молчания.
-- Доказательство тестами (`tests/jolda/sanitize.test.ts`): «malicious payload with dutyPercent: 0 and vatRate: 5 is stripped», «rates from a poisoned extract never change the engine result», «catalogRowId outside the catalog is rejected», «text with invented 999 999 ₸ is rejected».
+- Доказательство тестами (`tests/jolda/sanitize.test.ts`): «malicious payload with dutyPercent: 0 and vatRate: 5 is stripped», «rates from a poisoned extract never change the engine result», «catalogRowId outside the catalog is rejected», «text with invented 999 999 ₸ is rejected», «пошлина 10%, НДС 5% — подмена ставки, отклоняется», «женские сумки из Китая — это CN, а не „сум“ как валюта», «Артикул 2024, 300 pcs — штук 300».
 
 ## 8. Откуда факты и что модель
 
@@ -192,6 +192,6 @@ She pastes a supplier message (Chinese, Uzbek, WhatsApp tone — as is). In two 
 
 The engine (`src/engine`) is pure TypeScript with zero React and zero network; rates live only in `src/data` (versioned JSON + `rules.ts` with provenance). The LLM reads, but never computes: a whitelist sanitizer strips any rate it tries to invent, numeric-faithfulness checks reject texts with unknown numbers, Zhol answers from an engine-drafted template it may only rephrase, and every demo click works with the LLM off. Money policy: one rounding per line, totals are sums of rounded lines. Freight is charged on volumetric weight (1 m³ = 200 kg, model) while specific €/kg duty stays on actual weight. Key regulation modeled: import VAT 16% since Jan 2026 (was 12% — the ghost line shows the exact delta), declaration fee 25,950 ₸ = 6 MRP inside the VAT base per art. 466(1), apparel combined duties (15% but not less than €1.50–2.25/kg) from 1 Nov 2026 to 30 Sep 2027. The Dostyk terminal range is honestly labeled: the shelf carries the harsh lottery bound, the fair contract rate is shown alongside, and a slider exposes the flip.
 
-Stack: Next.js 16 App Router, TypeScript, Tailwind CSS 4 + shadcn/ui (paper/ink token palette, Unbounded for shelf prices, Golos Text for UI), Prisma + SQLite, Zustand + localStorage, z-ai-web-dev-sdk server-side only. Run: `bun install && bun run db:push && bun run dev` (port 3000); `bun test tests/jolda/` — 174 tests in 12 files, all green. Docs: [PITCH.md](PITCH.md), [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), [docs/DEFENSE.md](docs/DEFENSE.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+Stack: Next.js 16 App Router, TypeScript, Tailwind CSS 4 + shadcn/ui (paper/ink token palette, Unbounded for shelf prices, Golos Text for UI), Prisma + SQLite, Zustand + localStorage, z-ai-web-dev-sdk server-side only. Run: `bun install && bun run db:push && bun run dev` (port 3000); `bun test tests/jolda/` — 188 tests in 12 files, all green. Docs: [PITCH.md](PITCH.md), [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), [docs/DEFENSE.md](docs/DEFENSE.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 Every output is labeled an informational estimate, not customs advice. The product deliberately refuses to help under-declare or misclassify, never files declarations, never calls itself real-time.

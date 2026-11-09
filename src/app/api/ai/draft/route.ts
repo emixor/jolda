@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chat } from "@/ai/server";
-import { isNumericallyFaithful } from "@/engine/sanitize";
+import { collectNumbers, isNumericallyFaithful } from "@/engine/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +26,13 @@ export async function POST(req: NextRequest) {
         .map((f: { textRu?: string }) => String(f?.textRu ?? ""))
         .filter(Boolean)
         .join("\n— ");
+      // Известные числа: итоги и суммы флагов + всё, что уже стоит в шаблоне
+      // и текстах флагов, — модель может цитировать переданное, но не выдумывать.
       const knownNumbers = [
         netShiftedKzt,
         ...flags.map((f: { amountKzt?: number }) => Number(f?.amountKzt ?? 0)),
+        ...collectNumbers(paragraph),
+        ...collectNumbers(flagTexts),
       ].filter((n) => Number.isFinite(n));
 
       const raw = await chat(

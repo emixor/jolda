@@ -36,8 +36,17 @@ export async function POST(req: NextRequest) {
       .join("\n");
     const contrast = prettyPercentContrast(shipment);
 
-    const knownNumbers = candidates.flatMap((c) => [c.dutyKzt, c.deltaVsCheapestKzt, c.totalTaxKzt]);
-    if (contrast) knownNumbers.push(contrast.deltaKzt);
+    const knownNumbers = candidates.flatMap((c) => [
+      c.dutyKzt,
+      c.deltaVsCheapestKzt,
+      c.totalTaxKzt,
+      // Ставки из каталога модель цитировать может — выдумывать нет.
+      c.row.duty.adValoremPct ?? 0,
+      c.row.duty.specificEurPerKg ?? 0,
+      c.row.duty.mfnAdValoremPct ?? 0,
+      c.row.vatRatePct,
+    ]);
+    if (contrast) knownNumbers.push(contrast.deltaKzt, contrast.row.vatRatePct, contrast.row.duty.adValoremPct ?? 0);
 
     const raw = await chat(
       [

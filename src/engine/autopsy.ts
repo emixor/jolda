@@ -9,7 +9,7 @@
  * в ТС), со страховкой, с перевесом UZ-ставки за 1500 кг. Честный счёт
  * флагов не получает — иначе «вскрытие» само становится доносчиком.
  */
-import { CATALOG } from "./data";
+import { CATALOG, declarationFeeKzt } from "./data";
 import { computeDuty } from "./duty";
 import { computeVat } from "./vat";
 import { convertToKzt, roundKzt } from "./money";
@@ -135,7 +135,7 @@ function recomputeDutyVat(
     promise.fx,
     promise.weatherAsOf,
   );
-  const vat = computeVat(catalogRow.vatRatePct, cv, duty.dutyKzt, 0, 25950);
+  const vat = computeVat(catalogRow.vatRatePct, cv, duty.dutyKzt, 0, declarationFeeKzt());
   return { dutyKzt: duty.dutyKzt, vatKzt: vat.vatKzt };
 }
 

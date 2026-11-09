@@ -8,7 +8,7 @@
  * товар + доля фрахта до границы по авто-маршруту (+ страховка), по инкотерму.
  * Никаких фиксированных «306 USD» — при смене партии меняется и развилка.
  */
-import { CATALOG, fxFromAssumptions, ASSUMPTIONS } from "./data";
+import { CATALOG, fxFromAssumptions, ASSUMPTIONS, declarationFeeKzt } from "./data";
 import type { CatalogRow, Shipment } from "./types";
 import { computeDuty } from "./duty";
 import { computeVat } from "./vat";
@@ -61,7 +61,7 @@ export function forkCandidates(shipment: Shipment, limit = 3): ForkCandidate[] {
     if (row.originDefault === shipment.origin) score += 0.5;
 
     const duty = computeDuty(row, shipment.origin, shipment.originCertState, routeCv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
-    const vat = computeVat(row.vatRatePct, routeCv, duty.dutyKzt, 0, 25950);
+    const vat = computeVat(row.vatRatePct, routeCv, duty.dutyKzt, 0, declarationFeeKzt());
     scored.push({
       row,
       score,
@@ -109,8 +109,8 @@ export function prettyPercentContrast(
   const cv = estimateCustomsValue(shipment, "cn-truck", fx).cvKzt;
   const currentDuty = computeDuty(current, shipment.origin, shipment.originCertState, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
   const contrastDuty = computeDuty(contrast, shipment.origin, shipment.originCertState, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
-  const currentVat = computeVat(current.vatRatePct, cv, currentDuty.dutyKzt, 0, 25950);
-  const contrastVat = computeVat(contrast.vatRatePct, cv, contrastDuty.dutyKzt, 0, 25950);
+  const currentVat = computeVat(current.vatRatePct, cv, currentDuty.dutyKzt, 0, declarationFeeKzt());
+  const contrastVat = computeVat(contrast.vatRatePct, cv, contrastDuty.dutyKzt, 0, declarationFeeKzt());
   const currentTax = currentDuty.dutyKzt + currentVat.vatKzt;
   const contrastTax = contrastDuty.dutyKzt + contrastVat.vatKzt;
   if (contrastTax >= currentTax) return null;

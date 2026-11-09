@@ -7,6 +7,7 @@ import corridorsJson from "@/data/corridors.json";
 import catalogJson from "@/data/catalog.json";
 import storiesJson from "@/data/stories.json";
 import invoicesJson from "@/data/invoices.json";
+import { RULES } from "@/data/rules";
 import type {
   CatalogRow,
   CurrencyCode,
@@ -152,6 +153,20 @@ export const INVOICES = invoicesJson as {
     label: string;
   }>;
 };
+
+/**
+ * Сбор за декларацию — ЕДИНСТВЕННАЯ точка правды: реестр правил.
+ * В движке не осталось литералов «25950»: landed/autopsy/fork читают отсюда,
+ * а тест данных сверяет движок с реестром. Модель и «что-если» его не меняют.
+ */
+export function declarationFeeKzt(): number {
+  const fee = RULES.declarationFee.value;
+  if (typeof fee !== "number" || !Number.isFinite(fee) || fee <= 0) {
+    // Реестр сломан — это ошибка данных, а не повод молча считать ноль.
+    throw new Error("RULES.declarationFee.value is not a positive number");
+  }
+  return Math.round(fee);
+}
 export const CORRIDORS = corridorsJson as {
   asOf: string;
   asOfLabel: string;

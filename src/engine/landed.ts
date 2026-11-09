@@ -12,6 +12,7 @@ import {
   ASSUMPTIONS,
   ROUTES,
   VERDICT_RANK,
+  declarationFeeKzt,
   fxFromAssumptions,
   getCatalogRow,
   getPost,
@@ -272,7 +273,7 @@ function quoteFor(
   );
 
   // --- сбор и НДС (третья страна: и Китай, и Узбекистан — не члены ЕАЭС для этих целей)
-  const feeKzt = 25950;
+  const feeKzt = declarationFeeKzt();
   const exciseKzt = roundKzt((cvKzt * row.excisePct) / 100);
   const vat = computeVat(row.vatRatePct, cvKzt, duty.dutyKzt, exciseKzt, feeKzt);
 

@@ -105,7 +105,7 @@ export function DecisionPanel({ shipment }: { shipment: Shipment }) {
               {rows.map((r) => (
                 <div key={r.label} className="flex items-baseline justify-between gap-2 min-w-0">
                   <dt className="text-[11px] text-paper/70 leading-tight">{r.label}</dt>
-                  <dd className="text-xs font-bold tnum whitespace-nowrap">{r.value}</dd>
+                  <dd className="text-xs font-bold tnum text-right">{r.value}</dd>
                 </div>
               ))}
             </dl>

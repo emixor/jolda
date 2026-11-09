@@ -297,7 +297,7 @@ export function Composer() {
               value={shipment.incoterm}
               onValueChange={(v) => patchShipment({ incoterm: v as Incoterm })}
             >
-              <SelectTrigger className="bg-background border-input h-9 text-xs">
+              <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-card border-line">
@@ -397,7 +397,7 @@ export function Composer() {
                   value={shipment.catalogRowId}
                   onValueChange={(v) => patchShipment({ catalogRowId: v })}
                 >
-                  <SelectTrigger className="bg-background border-input h-9 text-xs">
+                  <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-card border-line max-h-72 jolda-scroll">
@@ -517,7 +517,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="flex flex-col gap-1.5 min-w-0">
       <Label className="text-[11px] text-ink-soft leading-tight">{label}</Label>
       {children}
       {hint && <span className="text-[10px] text-ink-soft/80 leading-tight">{hint}</span>}
@@ -639,7 +639,7 @@ function PostSelect({
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as PostId)}>
-      <SelectTrigger className="bg-background border-input h-9 text-xs">
+      <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="bg-card border-line">

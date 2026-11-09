@@ -63,3 +63,6 @@ dev.log
 server.log
 db/*.db
 engine-check.tmp.ts
+.zscripts/dev.pid
+tests/*.sh
+/docs110.html

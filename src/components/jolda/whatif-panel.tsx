@@ -6,7 +6,7 @@
  * продаётся — бинарный поиск по самому движку С ТЕКУЩИМИ «что-если».
  */
 import * as React from "react";
-import { computeLanded } from "@/engine";
+import { computeLanded, fxFromAssumptions, getPost, getRoute, ASSUMPTIONS } from "@/engine";
 import type { LandedOverrides } from "@/engine/landed";
 import type { Shipment } from "@/engine/types";
 import { useJolda, whatIfOverrides } from "@/lib/store";
@@ -55,7 +55,6 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
   const setWhatIf = useJolda((s) => s.setWhatIf);
   const resetWhatIf = useJolda((s) => s.resetWhatIf);
   const patchShipment = useJolda((s) => s.patchShipment);
-  const uzPostId = useJolda((s) => s.shipment.uzPostId);
 
   const overrides = whatIfOverrides(whatIf);
   const breakeven = React.useMemo(
@@ -65,11 +64,23 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
   const currencySymbol =
     shipment.currency === "CNY" ? "¥" : shipment.currency === "USD" ? "$" : shipment.currency === "UZS" ? "сум" : "";
 
-  const currentUsd = whatIf.usdKzt ?? 453;
-  const currentRail = whatIf.railFreightUsdPerKg ?? 1.15;
-  const currentBroker = whatIf.brokerFeeKzt ?? 45000;
-  const currentTerminal = whatIf.railTerminalUsd ?? 235;
-  const postDefaultHigh = shipment.origin === "UZ" ? (uzPostId === "kaplanbek" ? 24 : 72) : null;
+  // Дефолты слайдеров — из тех же данных, что и движок: курс-допущение,
+  // тариф маршрута, вилка терминала, брокер, окно очереди поста. Меняется
+  // данные — меняется ползунок; расползания литералов нет.
+  const FX = fxFromAssumptions();
+  const railRoute = getRoute("cn-rail");
+  const terminalDefault = railRoute.terminal.kind === "range" ? railRoute.terminal.maxUsd ?? 235 : 235;
+  const railFreightDefault = railRoute.freight.usdPerKg ?? 1.15;
+  const brokerDefault = ASSUMPTIONS.brokerFeeKzt;
+  const postDefaultHigh =
+    shipment.origin === "UZ"
+      ? (getPost(shipment.uzPostId ?? "konysbayeva")?.queueHoursRange?.[1] ?? 72)
+      : null;
+
+  const currentUsd = whatIf.usdKzt ?? FX.usdKzt;
+  const currentRail = whatIf.railFreightUsdPerKg ?? railFreightDefault;
+  const currentBroker = whatIf.brokerFeeKzt ?? brokerDefault;
+  const currentTerminal = whatIf.railTerminalUsd ?? terminalDefault;
   const currentQueue = whatIf.queueHoursHigh ?? postDefaultHigh;
 
   return (
@@ -123,7 +134,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
           max={520}
           step={1}
           format={(v) => v.toFixed(0)}
-          onChange={(v) => setWhatIf({ ...whatIf, usdKzt: v === 453 ? null : v })}
+          onChange={(v) => setWhatIf({ ...whatIf, usdKzt: v === FX.usdKzt ? null : v })}
         />
         {shipment.origin === "CN" && (
           <>
@@ -134,7 +145,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
               max={1.8}
               step={0.05}
               format={(v) => v.toFixed(2)}
-              onChange={(v) => setWhatIf({ ...whatIf, railFreightUsdPerKg: v === 1.15 ? null : v })}
+              onChange={(v) => setWhatIf({ ...whatIf, railFreightUsdPerKg: v === railFreightDefault ? null : v })}
             />
             <SliderRow
               label={c.whatIf.terminal}
@@ -143,7 +154,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
               max={260}
               step={5}
               format={(v) => `$${v}`}
-              onChange={(v) => setWhatIf({ ...whatIf, railTerminalUsd: v === 235 ? null : v })}
+              onChange={(v) => setWhatIf({ ...whatIf, railTerminalUsd: v === terminalDefault ? null : v })}
             />
           </>
         )}
@@ -167,7 +178,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
           max={90000}
           step={1000}
           format={(v) => v.toLocaleString("ru-RU")}
-          onChange={(v) => setWhatIf({ ...whatIf, brokerFeeKzt: v === 45000 ? null : v })}
+          onChange={(v) => setWhatIf({ ...whatIf, brokerFeeKzt: v === brokerDefault ? null : v })}
         />
 
         {breakeven != null && (

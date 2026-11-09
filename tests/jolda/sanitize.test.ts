@@ -9,6 +9,7 @@ import {
   sanitizeExtract,
   isNumericallyFaithful,
   deterministicExtract,
+  collectNumbers,
   computeLanded,
   storyToShipment,
   getStory,
@@ -162,5 +163,73 @@ describe("decimal-safe parsing: точки не съедают граммы", ()
     expect(sanitizeExtract({ volumeM3: 2.2 }).volumeM3).toBe(2.2);
     expect(sanitizeExtract({ volumeM3: -5 }).volumeM3).toBeUndefined();
     expect(sanitizeExtract({ volumeM3: 1e6 }).volumeM3).toBe(10_000);
+  });
+});
+
+describe("parser regression: слова-ловушки из ревью", () => {
+  test("«женские сумки» из Китая — это CN, а не «сум» как валюта Узбекистана", () => {
+    const draft = deterministicExtract("Китай, женские сумки 500 шт, 200 кг, 45 юаней/шт");
+    expect(draft.origin).toBe("CN");
+    expect(draft.pieces).toBe(500);
+    expect(draft.chargeableKg).toBe(200);
+    expect(draft.currency).toBe("CNY");
+    expect(draft.unitPrice).toBe(45);
+  });
+
+  test("«9000 сум/кг» — это всё ещё Узбекистан (граница, а не подстрока)", () => {
+    const draft = deterministicExtract("Виноград ташкентский, 800 кг, цена 9000 сум/кг");
+    expect(draft.origin).toBe("UZ");
+  });
+
+  test("«Артикул 2024, 300 pcs» — штук 300, а не 2024,3", () => {
+    const draft = deterministicExtract("Артикул 2024, 300 pcs, 12.5 kg");
+    expect(draft.pieces).toBe(300);
+    expect(draft.chargeableKg).toBe(12.5);
+  });
+
+  test("«из Иу» распознаётся как Китай (а не только Yiwu латиницей)", () => {
+    const draft = deterministicExtract("худи из Иу, 200 шт, 180 кг");
+    expect(draft.origin).toBe("CN");
+  });
+});
+
+describe("numeric faithfulness: ставки и деньги — любой размер", () => {
+  const known = [145_800, 200_475, 25_950, 684_825, 5_866, 7_333, 16, 12];
+
+  test("«пошлина 10%, НДС 5%» — подмена ставки, отклоняется", () => {
+    expect(isNumericallyFaithful("Пошлина будет 10%, а НДС 5%.", known)).toBe(false);
+  });
+
+  test("выдуманная ставка 20% отклоняется, даже если число маленькое", () => {
+    expect(isNumericallyFaithful("Ставка пошлины 20% на ваш товар.", [16, 15])).toBe(false);
+  });
+
+  test("выдуманные $99 за терминал отклоняются", () => {
+    expect(isNumericallyFaithful("Терминал будет $99 за партию.", [235, 90])).toBe(false);
+  });
+
+  test("выдуманный мелкий сбор «500 ₸» отклоняется", () => {
+    expect(isNumericallyFaithful("Сбор составит 500 ₸.", [25_950, 45_000])).toBe(false);
+  });
+
+  test("честное «€2,25/кг» проходит, когда 2,25 есть в расчёте", () => {
+    expect(isNumericallyFaithful("Минимум €2,25 за килограмм.", [2.25, 15])).toBe(true);
+  });
+
+  test("честные «9000 сум» проходят, когда цена в расчёте", () => {
+    expect(isNumericallyFaithful("Цена была 9000 сум за килограмм.", [9000, 7_200_000])).toBe(true);
+  });
+
+  test("«итог» и «сумки» — не валютные слова: ложных срабатываний нет", () => {
+    expect(
+      isNumericallyFaithful(
+        "Итог расчёта: партия живая, 3 маршрута, 48 часов на решение. Сумки продавались 5 дней.",
+        [3, 48],
+      ),
+    ).toBe(true);
+  });
+
+  test("collectNumbers: «2,25 €/кг» даёт 2,25, а не 225", () => {
+    expect(collectNumbers("Ставка 2,25 €/кг, полка 5 866 ₸, НДС 16%")).toEqual([2.25, 5866, 16]);
   });
 });

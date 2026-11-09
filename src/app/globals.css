@@ -254,3 +254,70 @@
   border-left: 2px dotted var(--ink-soft);
   padding-left: 0.75rem;
 }
+
+/* ============================================================
+   Печать / PDF: белая бумага, только содержание расчёта.
+   Ctrl+P или кнопка «Печать / PDF» в обещании: навигация,
+   слайдеры, Жол и лишние кнопки уходят; водопады раскрываются.
+   ============================================================ */
+@media print {
+  :root {
+    --paper: #ffffff;
+    --paper-deep: #ffffff;
+    --ink: #111111;
+    --ink-soft: #444444;
+    --line: #cccccc;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  header,
+  footer .no-print,
+  nav,
+  aside,
+  button,
+  .no-print {
+    display: none !important;
+  }
+  /* Подвал остаётся одной строкой дисклеймера — бумага честная */
+  footer {
+    border-top: 1px solid #cccccc;
+    background: #ffffff !important;
+    margin-top: 1rem;
+    padding-top: 0.5rem;
+  }
+  footer p,
+  footer span {
+    color: #444444 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .bg-card,
+  .bg-paper,
+  .bg-paper-deep,
+  [class*="bg-"] {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+  section {
+    break-inside: avoid;
+    border: 1px solid #cccccc;
+    border-radius: 4px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  /* Тени-«штампы» и наклонные печати на бумаге не читаются — выравниваем */
+  .stamp {
+    transform: none !important;
+    border: 1px solid #111111 !important;
+    color: #111111 !important;
+  }
+  a {
+    color: #111111 !important;
+    text-decoration: none !important;
+  }
+}

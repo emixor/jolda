@@ -1,8 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chat } from "@/ai/server";
-import { isNumericallyFaithful } from "@/engine/sanitize";
+import { collectNumbers, isNumericallyFaithful } from "@/engine/sanitize";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Детерминированная проверка «названных маршрутов»: если ответ модели
+ * упоминает коридор, которого нет в контексте (например, «ж/д» для
+ * узбекского товара), — это выдумка. Цифры могут быть честными, а
+ * утверждение — нет; в ответ уходит черновик движка.
+ */
+const ROUTE_CLAIMS: Array<{ routeId: string; re: RegExp }> = [
+  { routeId: "cn-rail", re: /ж\s*\/\s*д|железнодор|поезд|достык|алтынколь|(^|[^a-zа-яё])rail(?![a-zа-яё])/i },
+  { routeId: "cn-truck", re: /хоргос|авто\s+через\s+хоргос|автомобильный\s+маршрут|cn-truck/i },
+  { routeId: "uz-truck", re: /конысба|капланбек|ташкентск(?:ий|ая)|uz-truck/i },
+];
+
+function mentionsAbsentRoute(answer: string, context: string): boolean {
+  return ROUTE_CLAIMS.some(
+    (r) => r.re.test(answer) && !context.includes(`Маршрут ${r.routeId}`),
+  );
+}
 
 /**
  * POST /api/ai/jol — Жол отвечает ТОЛЬКО на основе контекста расчёта.
@@ -28,9 +46,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Известные числа контекста и черновика — для проверки верности ответа.
-    const knownNumbers = (context.match(/-?\d[\d\s.,]*/g) ?? [])
-      .map((s) => Number(s.replace(/[\s.,]/g, "")))
-      .filter((n) => Number.isFinite(n));
+    // Десятичные честно: «2,25 €/кг» даёт 2,25, а не 225.
+    const knownNumbers = [...collectNumbers(context), ...collectNumbers(template)];
 
     if (!template.trim()) {
       // Черновика нет — работаем по-старому: только контекст + строгий промпт.
@@ -53,7 +70,7 @@ export async function POST(req: NextRequest) {
         ],
         { timeoutMs: 25_000 },
       );
-      if (rawNoTemplate && isNumericallyFaithful(rawNoTemplate, knownNumbers)) {
+      if (rawNoTemplate && isNumericallyFaithful(rawNoTemplate, knownNumbers) && !mentionsAbsentRoute(rawNoTemplate, context)) {
         return NextResponse.json({ ok: true, text: rawNoTemplate });
       }
       return NextResponse.json({ ok: false, text: null }, { status: 200 });
@@ -87,8 +104,11 @@ export async function POST(req: NextRequest) {
       // Модель молчит — отдаём черновик как готовый ответ.
       return NextResponse.json({ ok: true, text: template });
     }
-    if (!isNumericallyFaithful(raw, [...knownNumbers, template])) {
-      // Модель врала цифрами — черновик честнее.
+    if (
+      !isNumericallyFaithful(raw, [...knownNumbers, template]) ||
+      mentionsAbsentRoute(raw, context)
+    ) {
+      // Модель врала цифрами или назвала коридор, которого нет, — черновик честнее.
       return NextResponse.json({ ok: true, text: template });
     }
     return NextResponse.json({ ok: true, text: raw });

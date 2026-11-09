@@ -11,7 +11,7 @@
 import * as React from "react";
 import { useJolda, whatIfOverrides } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { computeLanded, computePreflight, formatKzt } from "@/engine";
+import { computeLanded, computePreflight, formatKzt, ROUTES } from "@/engine";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -50,6 +50,16 @@ function buildContextSummary(): string {
   if (winner) {
     lines.push(`Победитель по полке: ${winner.routeId}.`);
   }
+  // Неприменимые маршруты — тоже факт: без этой строки модель «сравнивает»
+  // ж/д с узбекским товаром, которого в расчёте нет.
+  const inapplicable = ROUTES.filter((r) => !landed.quotes.some((q) => q.routeId === r.id));
+  if (inapplicable.length > 0) {
+    lines.push(
+      `НЕ ПРИМЕНИМЫЕ маршруты (в расчёте их НЕТ, сравнивать нельзя): ${inapplicable
+        .map((r) => `${r.id} (${r.nameRu})`)
+        .join("; ")}.`,
+    );
+  }
   lines.push(
     `Префлайт: ${preflight.items.length} пунктов, блокирующих ${preflight.blockingCount}.`,
     `Потолок базара: ${s.shipment.bazaarCeiling ?? "не задан"} ₸, маржа ${s.shipment.targetMarginPct}%.`,
@@ -65,8 +75,15 @@ function templateAnswer(question: string): string {
   const landed = computeLanded(s.shipment, whatIfOverrides(s.whatIf));
   const winner = landed.quotes.find((x) => x.isWinner);
   const loser = landed.quotes.find((x) => x.routeId === "cn-rail");
+  const asksRail = /ж\/д|железн|(^|[^а-яёa-z])жд(?![а-яёa-z])/.test(q);
 
-  if (/фрахт|дешев|ж\/д|жд|рейс/.test(q) && winner && loser && loser.freightKzt < winner.freightKzt) {
+  // Вопрос про ж/д там, где ж/д нет (узбекский товар): честное «не применима»,
+  // а не выдуманное сравнение.
+  if (asksRail && !loser) {
+    return `Ж/д — это коридор из Китая (Иу → Достык). Ваш товар едет из Узбекистана: ж/д сюда не применима, и сравнивать нечего. Применимый маршрут один — полка ${formatKzt(winner?.shelfCostPerUnit ?? 0)} за единицу.`;
+  }
+
+  if (/фрахт|дешев|ж\/д|рейс/.test(q) && winner && loser && loser.freightKzt < winner.freightKzt) {
     const loserTerminal = loser.waterfall.find((l) => l.key === "terminal")?.amountKzt ?? 0;
     const winnerTerminal = winner.waterfall.find((l) => l.key === "terminal")?.amountKzt ?? 0;
     return `Ж/д фрахт дешевле (${formatKzt(loser.freightKzt)} против ${formatKzt(winner.freightKzt)}), но полка дороже: ${formatKzt(loser.shelfCostPerUnit)} против ${formatKzt(winner.shelfCostPerUnit)} за единицу. Разворачивают итог две строки: терминальная лотерея Достыка (${formatKzt(loserTerminal)} на ж/д против ${formatKzt(winnerTerminal)} на авто) и НДС 16% с более высокой базы. Специфическая пошлина одинакова — килограммы те же. Водопад в карточке ж/д показывает это построчно.`;
@@ -84,7 +101,10 @@ function templateAnswer(question: string): string {
     return `Полка победителя: ${formatKzt(winner.shelfCostPerUnit)} за единицу, вердикт «${winner.verdict}». ${winner.verdictReasonRu} Водопад раскрывает каждую строку с формулой.`;
   }
   if (/очеред|конысб|капланбек|пост/.test(q)) {
-    return `Б. Конысбаева: 18–72 часа (напряжённо). Капланбек: 6–24 (умеренно). Для скоропортящегося груза верхняя граница больше 48 часов — вердикт «сгорит». Переключение поста в карточке маршрута пересчитывает полку сразу.`;
+    if (s.shipment.origin === "UZ") {
+      return `Б. Конысбаева: 18–72 часа (напряжённо). Капланбек: 6–24 (умеренно, окно модели). Для скоропортящегося груза верхняя граница больше 48 часов — вердикт «сгорит». Переключение поста в карточке маршрута пересчитывает полку сразу.`;
+    }
+    return `Очереди на постах — это история узбекского направления (Конысбаева/Капланбек). У китайских коридоров другое горлышко: терминальная лотерея Достыка на ж/д. Спросите про терминал — покажу вилку и справедливую долю.`;
   }
   if (winner) {
     return `Цифры беру из расчёта на экране: полка ${formatKzt(winner.shelfCostPerUnit)}, вердикт ${winner.verdict}, прибытие P50 ${winner.eta.p50Days} дн. Спросите про фрахт, префлайт, очередь или счёт — отвечу предметно.`;
