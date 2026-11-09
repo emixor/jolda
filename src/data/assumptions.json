@@ -1,0 +1,27 @@
+{
+  "asOf": "2026-11-09",
+  "asOfLabel": "9 ноября 2026",
+  "fx": {
+    "usdKzt": 453,
+    "eurKzt": 495,
+    "cnyKzt": 63,
+    "uzsKzt": 0.036,
+    "label": "курс-допущение, не биржа",
+    "note": "Курсы зафиксированы для расчёта. Не биржевые и не официальные на сегодня. Проверяйте перед оплатой: nationalbank.kz/rss/rates_all.xml",
+    "anchor": "Ориентир: USD ≈ 453,64 ₸ на 3 ноября 2026 (НБК)"
+  },
+  "brokerFeeKzt": 45000,
+  "insuranceRatePct": 0.35,
+  "annualCapitalRatePct": 18,
+  "deferral": {
+    "nbkBaseRatePct": 16.75,
+    "baseRateNote": "Базовая ставка НБК по одному источнику от 24.07.2026. Всегда сверяйте текущую.",
+    "dayCountBasis": 360,
+    "maxDaysWithInterest": 30,
+    "interestFreeMaxDays": 180,
+    "interestFreeNote": "До 6 месяцев без процентов — только по пяти основаниям из Таможенного кодекса."
+  },
+  "targetMarginPctDefault": 25,
+  "promiseValidHours": 48,
+  "tariffVersion": "ЕТТ ЕАЭС, версия на 2026-11-09 (иллюстративный набор)"
+}

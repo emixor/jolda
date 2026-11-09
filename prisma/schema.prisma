@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Замороженное обещание: неизменяемое, версии создают новую запись
+/// с parentPublicId. Это аудит-трейл будущего брокерского продукта.
+model PromiseRecord {
+  id             String   @id @default(cuid())
+  publicId       String   @unique
+  version        Int      @default(1)
+  parentPublicId String?
+  fingerprint    String
+  storyId        String?
+  routeId        String
+  postId         String?
+  catalogTnved   String
+  shelfKzt       Int
+  clientPriceKzt Int
+  totalKzt       Int
+  validUntil     DateTime
+  payload        String // JSON-снимок PromiseRecord из движка
+  createdAt      DateTime @default(now())
+}
+
+/// Запуск вскрытия: какие флаги поднялись и на сколько подвинули.
+model AutopsyRecord {
+  id              String   @id @default(cuid())
+  promisePublicId String
+  flagCodes       String // JSON: массив кодов флагов
+  netShiftedKzt   Int
+  dutyGapKzt      Int
+  createdAt       DateTime @default(now())
+}
+
+/// Сообщение об очереди от человека: имя, часы, время. DEMO — не телеметрия.
+model QueueReport {
+  id         String   @id @default(cuid())
+  postId     String
+  hours      Int
+  reporter   String
+  note       String?
+  demo       Boolean  @default(true)
+  observedAt DateTime @default(now())
+}

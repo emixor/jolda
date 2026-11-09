@@ -1,0 +1,225 @@
+/**
+ * Доступ к данным с типами. JSON-файлы — единственный источник ставок.
+ */
+import assumptionsJson from "@/data/assumptions.json";
+import routesJson from "@/data/routes.json";
+import corridorsJson from "@/data/corridors.json";
+import catalogJson from "@/data/catalog.json";
+import storiesJson from "@/data/stories.json";
+import invoicesJson from "@/data/invoices.json";
+import type {
+  CatalogRow,
+  CurrencyCode,
+  FxRates,
+  Incoterm,
+  Origin,
+  PostId,
+  RouteId,
+  Shipment,
+  Verdict,
+} from "./types";
+
+export interface Assumptions {
+  asOf: string;
+  asOfLabel: string;
+  fx: {
+    usdKzt: number;
+    eurKzt: number;
+    cnyKzt: number;
+    uzsKzt: number;
+    label: string;
+    note: string;
+    anchor: string;
+  };
+  brokerFeeKzt: number;
+  insuranceRatePct: number;
+  annualCapitalRatePct: number;
+  deferral: {
+    nbkBaseRatePct: number;
+    baseRateNote: string;
+    dayCountBasis: number;
+    maxDaysWithInterest: number;
+    interestFreeMaxDays: number;
+    interestFreeNote: string;
+  };
+  targetMarginPctDefault: number;
+  promiseValidHours: number;
+  tariffVersion: string;
+}
+
+export interface RouteDef {
+  id: RouteId;
+  nameRu: string;
+  nameKz: string;
+  origin: Origin;
+  mode: string;
+  freight: {
+    usdPerKg?: number;
+    minChargeableKg?: number;
+    minChargeUsd?: number;
+    containerLikeKgThreshold?: number;
+    containerLikeNote?: string;
+    flatUsdUnder1500kg?: number;
+    usdPerKgOver1500?: number;
+  };
+  terminal: {
+    kind: "range" | "flat" | "queue";
+    minUsd?: number;
+    maxUsd?: number;
+    flatUsd?: number;
+    baseUsd?: number;
+    usdPerQueueHour?: number;
+    note: string;
+  };
+  borderPostId?: string;
+  borderPostIds?: string[];
+  defaultPostId?: string;
+  cvFreightShare: number;
+  transitDays: [number, number];
+  roadHours?: number;
+  slipDays: number;
+  lastMileUsd: number;
+  distanceKm: number;
+  co2GramsPerTonKm: number;
+}
+
+export interface PostDef {
+  id: PostId;
+  name: string;
+  border: string;
+  strain: "high" | "moderate" | "closed" | string;
+  queueHoursRange: [number, number] | null;
+  confidence: "high" | "medium" | "model" | string;
+  status: string;
+  summary: string;
+  caveat?: string;
+  facts: string[];
+  sourceIds: string[];
+  spreadUsd?: [number, number];
+  type?: string;
+  freight?: boolean;
+}
+
+export interface StoryFixture {
+  description: string;
+  origin: Origin;
+  catalogRowId: string;
+  pieces: number;
+  chargeableKg: number;
+  goodsValue: number;
+  currency: CurrencyCode;
+  unitPrice?: number;
+  incoterm: Incoterm;
+  dapPlace?: string;
+  originCert: boolean;
+  insuranceOn: boolean;
+  bazaarCeiling: number | null;
+  targetMarginPct: number;
+  lastMileOverrideUsd?: number;
+  uzPostId?: PostId | null;
+}
+
+export interface Story {
+  id: string;
+  chip: string;
+  chipKz: string;
+  title: string;
+  default: boolean;
+  message: string;
+  fixture: StoryFixture;
+  teaching: string;
+}
+
+export const ASSUMPTIONS = assumptionsJson as Assumptions;
+export const ROUTES = (routesJson as { routes: RouteDef[] }).routes;
+export const CATALOG = (catalogJson as unknown as { rows: CatalogRow[] }).rows;
+export const STORIES = (storiesJson as { stories: Story[] }).stories;
+export const INVOICES = invoicesJson as {
+  note: string;
+  invoices: Array<{
+    id: string;
+    title: string;
+    storyId: string;
+    routeId: string;
+    text: string;
+    label: string;
+  }>;
+};
+export const CORRIDORS = corridorsJson as {
+  asOf: string;
+  asOfLabel: string;
+  summaryNote: string;
+  posts: PostDef[];
+  middleCorridor: {
+    title: string;
+    freightMt2024: number;
+    freightMt2025: number;
+    teu2024: number;
+    teu2025: number;
+    teuJanAug2026: number;
+    teuYoyPct: number;
+    transitDaysBefore: number;
+    transitDaysNow: string;
+    presidentQuote: string;
+    sourceIds: string[];
+  };
+};
+
+export function getRoute(id: RouteId): RouteDef {
+  const r = ROUTES.find((x) => x.id === id);
+  if (!r) throw new Error(`route not found: ${id}`);
+  return r;
+}
+
+export function getCatalogRow(id: string): CatalogRow {
+  const r = CATALOG.find((x) => x.id === id);
+  if (!r) throw new Error(`catalog row not found: ${id}`);
+  return r;
+}
+
+export function getPost(id: PostId | string): PostDef | undefined {
+  return CORRIDORS.posts.find((p) => p.id === id);
+}
+
+export function getStory(id: string): Story | undefined {
+  return STORIES.find((s) => s.id === id);
+}
+
+export function fxFromAssumptions(): FxRates {
+  return {
+    usdKzt: ASSUMPTIONS.fx.usdKzt,
+    eurKzt: ASSUMPTIONS.fx.eurKzt,
+    cnyKzt: ASSUMPTIONS.fx.cnyKzt,
+    uzsKzt: ASSUMPTIONS.fx.uzsKzt,
+  };
+}
+
+export function storyToShipment(story: Story): Shipment {
+  const f = story.fixture;
+  return {
+    storyId: story.id,
+    description: f.description,
+    origin: f.origin,
+    catalogRowId: f.catalogRowId,
+    pieces: f.pieces,
+    chargeableKg: f.chargeableKg,
+    goodsValue: f.goodsValue,
+    currency: f.currency,
+    unitPrice: f.unitPrice,
+    incoterm: f.incoterm,
+    dapPlace: f.dapPlace,
+    originCert: f.originCert,
+    insuranceOn: f.insuranceOn,
+    bazaarCeiling: f.bazaarCeiling,
+    targetMarginPct: f.targetMarginPct,
+    lastMileOverrideUsd: f.lastMileOverrideUsd,
+    uzPostId: f.uzPostId ?? null,
+  };
+}
+
+export const VERDICT_RANK: Record<Verdict, number> = {
+  BURN: 0,
+  NO_SELL: 1,
+  TIGHT: 2,
+  SELLS: 3,
+};

@@ -1,0 +1,81 @@
+{
+  "stories": [
+    {
+      "id": "hoodies",
+      "chip": "Худи из Иу",
+      "chipKz": "Иу худиі",
+      "title": "Худи из Иу",
+      "default": true,
+      "message": "王姐: 200 pcs hoodie fleece, 180kg, 0.9cbm, EXW Yiwu 45 yuan/pc, can send rail LCL Thursday. photo in wechat. color black/grey.\n\nЕё приписка: Потолок на базаре 7 100. Клиент хочет ответ сегодня. В прошлом году в таблице было НДС 12%.",
+      "fixture": {
+        "description": "худи флисовое, 200 шт, трикотаж",
+        "origin": "CN",
+        "catalogRowId": "hoodie",
+        "pieces": 200,
+        "chargeableKg": 180,
+        "goodsValue": 9000,
+        "currency": "CNY",
+        "unitPrice": 45,
+        "incoterm": "EXW",
+        "originCert": false,
+        "insuranceOn": false,
+        "bazaarCeiling": 7100,
+        "targetMarginPct": 25,
+        "uzPostId": null
+      },
+      "teaching": "Фрахт дешёвый. Полка — нет. С 1 ноября это худи могут обложить по килограмму, а не по проценту."
+    },
+    {
+      "id": "grapes",
+      "chip": "Виноград из Ташкента",
+      "chipKz": "Ташкент жүзімі",
+      "title": "Виноград из Ташкента",
+      "default": false,
+      "message": "Брат, 800 кг виноград, ящик, могу погрузить завтра на Бекабад. Цена 9000 сум/кг. Документы сделаем, сертификат будет. Очередь сам знаешь.\n\nЕё приписка: На базаре просят тыщу за килограмм. Если приедет к пятнице — заберут всё.",
+      "fixture": {
+        "description": "виноград свежий, 800 кг",
+        "origin": "UZ",
+        "catalogRowId": "grapes",
+        "pieces": 800,
+        "chargeableKg": 800,
+        "goodsValue": 7200000,
+        "currency": "UZS",
+        "unitPrice": 9000,
+        "incoterm": "EXW",
+        "originCert": true,
+        "insuranceOn": false,
+        "bazaarCeiling": 1000,
+        "targetMarginPct": 25,
+        "uzPostId": "konysbayeva"
+      },
+      "teaching": "До Ташкента ехать недолго. Стоять — долго. Очередь — это цена и срок, а не только настроение."
+    },
+    {
+      "id": "ceramics",
+      "chip": "Посуда из Гуанчжоу",
+      "chipKz": "Гуанчжоу ыдысы",
+      "title": "Посуда из Гуанчжоу",
+      "default": false,
+      "message": "SALES INVOICE from Guangzhou ceramics supplier: Ceramic mugs, 1 200 pcs, 400 kg, 2.2 cbm. DAP Almaty price USD 2.4/pc. Payment 50% prepay, balance on B/L. Delivery 18–24 days.\n\nЕё приписка: Мне в Шымкент. Алматы — это ещё 700 км. DAP — это же всё включено?",
+      "fixture": {
+        "description": "кружки керамические, 1200 шт",
+        "origin": "CN",
+        "catalogRowId": "mugs",
+        "pieces": 1200,
+        "chargeableKg": 400,
+        "goodsValue": 2880,
+        "currency": "USD",
+        "unitPrice": 2.4,
+        "incoterm": "DAP",
+        "dapPlace": "Алматы",
+        "originCert": false,
+        "insuranceOn": false,
+        "bazaarCeiling": 2200,
+        "targetMarginPct": 25,
+        "lastMileOverrideUsd": 350,
+        "uzPostId": null
+      },
+      "teaching": "DAP — это не «под ключ». Пошлина и НДС всё ещё ваши. И Алматы — не Шымкент."
+    }
+  ]
+}

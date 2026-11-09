@@ -1,0 +1,82 @@
+{
+  "asOf": "2026-11-09",
+  "confidence": "model",
+  "note": "Тарифы на перевозку — ДОПУЩЕНИЕ ДЛЯ РАСЧЁТА (model), не живые рыночные котировки. Все числа видны и меняются в интерфейсе. Замена на реальную ставку экспедитора — вопрос одного JSON.",
+  "routes": [
+    {
+      "id": "cn-rail",
+      "nameRu": "Китай — ж/д сборный (Иу → Достык/Алтынколь → Шымкент)",
+      "nameKz": "Қытай — теміржол (Иу → Достық → Шымкент)",
+      "origin": "CN",
+      "mode": "rail",
+      "freight": {
+        "usdPerKg": 1.15,
+        "minChargeableKg": 30,
+        "containerLikeKgThreshold": 8000,
+        "containerLikeNote": "Похоже на контейнер. Тариф модели — для сборного груза, не для FCL. Запросите ставку на целый контейнер."
+      },
+      "terminal": {
+        "kind": "range",
+        "minUsd": 90,
+        "maxUsd": 235,
+        "note": "Терминальная лотерея на Достыке: перенаправление на DostykTransTerminal по $205–235 против ≤$90 по договору. Это вилка, а не цена."
+      },
+      "borderPostId": "dostyk",
+      "cvFreightShare": 0.9,
+      "transitDays": [12, 16],
+      "slipDays": 2,
+      "lastMileUsd": 80,
+      "distanceKm": 4900,
+      "co2GramsPerTonKm": 24
+    },
+    {
+      "id": "cn-truck",
+      "nameRu": "Китай — авто через Хоргос (Иу → Хоргос/Нур Жолы → Шымкент)",
+      "nameKz": "Қытай — автокөлік (Иу → Қорғас → Шымкент)",
+      "origin": "CN",
+      "mode": "truck",
+      "freight": {
+        "usdPerKg": 1.7,
+        "minChargeUsd": 120
+      },
+      "terminal": {
+        "kind": "flat",
+        "flatUsd": 70,
+        "note": "Погрузка-выгрузка и оформление на границе — плоская ставка модели."
+      },
+      "borderPostId": "khorgos",
+      "cvFreightShare": 0.85,
+      "transitDays": [7, 11],
+      "slipDays": 1,
+      "lastMileUsd": 40,
+      "distanceKm": 4800,
+      "co2GramsPerTonKm": 62
+    },
+    {
+      "id": "uz-truck",
+      "nameRu": "Узбекистан — авто (Ташкент → Б. Конысбаева/Капланбек → Шымкент)",
+      "nameKz": "Өзбекстан — автокөлік (Ташкент → Шымкент)",
+      "origin": "UZ",
+      "mode": "truck",
+      "freight": {
+        "flatUsdUnder1500kg": 180,
+        "usdPerKgOver1500": 0.08
+      },
+      "terminal": {
+        "kind": "queue",
+        "baseUsd": 40,
+        "usdPerQueueHour": 8,
+        "note": "Простой на границе — по верхней границе текущей очереди. До Ташкента ехать недолго. Стоять — долго."
+      },
+      "borderPostIds": ["konysbayeva", "kaplanbek"],
+      "defaultPostId": "konysbayeva",
+      "cvFreightShare": 0.55,
+      "transitDays": [1, 4],
+      "roadHours": 6,
+      "slipDays": 1,
+      "lastMileUsd": 25,
+      "distanceKm": 230,
+      "co2GramsPerTonKm": 62
+    }
+  ]
+}

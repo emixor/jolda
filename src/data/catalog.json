@@ -1,0 +1,344 @@
+{
+  "version": "иллюстративный набор ТН ВЭД, не полная база",
+  "note": "Каталог — иллюстративный. Код подтверждает брокер. Ставки с 1 ноября 2026 по «шоку apparel» действуют до 30.09.2027.",
+  "rows": [
+    {
+      "id": "hoodie",
+      "nameRu": "Худи флисовое (трикотаж)",
+      "nameKz": "Флисті худи",
+      "tnved": "6110 20 100 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "combined",
+        "adValoremPct": 15,
+        "specificEurPerKg": 2.25,
+        "specificNote": "15% от ТС, но не менее €2,25/кг — Решение Совета ЕЭК № 110 от 09.09.2026"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": [
+        "С 1 ноября 2026 лёгкую партию трикотажа могут обложить по килограмму, а не по проценту",
+        "Маркировка лёгкой промышленности («Танба») планируется с декабря 2026 — уточняйте перед заказом"
+      ],
+      "keywords": ["худи", "флис", "свитшот", "толстовка", "hoodie", "fleece", "sweatshirt"],
+      "illustrative": true,
+      "validFrom": "2026-11-01",
+      "validTo": "2027-09-30"
+    },
+    {
+      "id": "tshirt",
+      "nameRu": "Футболка хлопковая",
+      "nameKz": "Мақта футболка",
+      "tnved": "6109 10 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "combined",
+        "adValoremPct": 15,
+        "specificEurPerKg": 1.5,
+        "specificNote": "15% от ТС, но не менее €1,50/кг — другой минимум, другая полка"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": ["Маркировка лёгкой промышленности планируется с декабря 2026"],
+      "keywords": ["футболка", "tshirt", "t-shirt", "трикотаж", "shirt"],
+      "illustrative": true,
+      "validFrom": "2026-11-01",
+      "validTo": "2027-09-30"
+    },
+    {
+      "id": "sportswear",
+      "nameRu": "Одежда спортивная (прочая)",
+      "nameKz": "Спорт киімі (басқа)",
+      "tnved": "6211 33 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 10,
+        "specificNote": "Красивый процент без минимума — но это код для спортивной одежды, а не для худи"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": ["Соблазнительный код. Код подтверждает брокер: если это худи — это 6110, а не 6211"],
+      "keywords": ["спорт", "спортивный", "костюм", "sportswear", "одежда"],
+      "illustrative": true
+    },
+    {
+      "id": "jacket",
+      "nameRu": "Куртка зимняя",
+      "nameKz": "Қысқы куртка",
+      "tnved": "6201 40 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "combined",
+        "adValoremPct": 15,
+        "specificEurPerKg": 2.75,
+        "specificNote": "15%, но не менее €2,75/кг — верхняя одежда дороже за килограмм"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": [],
+      "keywords": ["куртка", "пуховик", "пальто", "jacket", "coat"],
+      "illustrative": true,
+      "validFrom": "2026-11-01",
+      "validTo": "2027-09-30"
+    },
+    {
+      "id": "sneakers",
+      "nameRu": "Кроссовки",
+      "nameKz": "Кроссовка",
+      "tnved": "6404 11 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "combined",
+        "adValoremPct": 10,
+        "specificEurPerKg": 1.8,
+        "specificNote": "10%, но не менее €1,80/кг"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading", "marking-tanba"],
+      "riskNotes": [
+        "Цифровая маркировка «Танба» для обуви действует: импорт без кодов запрещён, импортёров предупреждали в июне 2026"
+      ],
+      "keywords": ["кроссовки", "обувь", "кеды", "sneakers", "shoes"],
+      "illustrative": true
+    },
+    {
+      "id": "socks",
+      "nameRu": "Носки",
+      "nameKz": "Шұлық",
+      "tnved": "6115 95 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "combined",
+        "adValoremPct": 15,
+        "specificEurPerKg": 1.5,
+        "specificNote": "15%, но не менее €1,50/кг"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": [],
+      "keywords": ["носки", "socks", "чулки"],
+      "illustrative": true,
+      "validFrom": "2026-11-01",
+      "validTo": "2027-09-30"
+    },
+    {
+      "id": "bedding",
+      "nameRu": "Постельное бельё",
+      "nameKz": "Төсек жабдығы",
+      "tnved": "6302 21 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 12
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "textile",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": ["Маркировка лёгкой промышленности планируется с декабря 2026"],
+      "keywords": ["постельное", "бельё", "простыня", "пододеяльник", "bedding"],
+      "illustrative": true
+    },
+    {
+      "id": "towels",
+      "nameRu": "Полотенца",
+      "nameKz": "Сүлгі",
+      "tnved": "6302 60 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 12
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "home",
+      "docs": ["invoice-packing", "contract", "photos-before-loading"],
+      "riskNotes": [],
+      "keywords": ["полотенце", "towels", "махровый"],
+      "illustrative": true
+    },
+    {
+      "id": "mugs",
+      "nameRu": "Кружки керамические",
+      "nameKz": "Керамикалық кружка",
+      "tnved": "6912 00 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 10
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "home",
+      "docs": ["invoice-packing", "contract", "photos-before-loading", "eac-note"],
+      "riskNotes": ["На посуду могут запросить сертификат/декларацию соответствия ТР ЕАЭС — «могут спросить», не юрзаключение"],
+      "keywords": ["кружка", "посуда", "керамика", "mug", "ceramic", "tableware", "чашка"],
+      "illustrative": true
+    },
+    {
+      "id": "tile",
+      "nameRu": "Плитка керамическая",
+      "nameKz": "Керамикалық плитка",
+      "tnved": "6907 21 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 8
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "construction",
+      "docs": ["invoice-packing", "contract"],
+      "riskNotes": [],
+      "keywords": ["плитка", "кафель", "tile", "керамогранит"],
+      "illustrative": true
+    },
+    {
+      "id": "kettle",
+      "nameRu": "Электрочайник",
+      "nameKz": "Электр шәйнек",
+      "tnved": "8516 71 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 10
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "home",
+      "docs": ["invoice-packing", "contract", "eac-note"],
+      "riskNotes": ["Бытовая техника — сертификат соответствия ТР ЕАЭС, «могут спросить»"],
+      "keywords": ["чайник", "электрочайник", "kettle", "техника"],
+      "illustrative": true
+    },
+    {
+      "id": "charger",
+      "nameRu": "Зарядные устройства и кабели",
+      "nameKz": "Зарядтау құрылғысы",
+      "tnved": "8504 40 300 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 5
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "electronics",
+      "docs": ["invoice-packing", "contract", "eac-note"],
+      "riskNotes": [
+        "Осень 2026: электронику с заниженной стоимостью досматривают на границах Казахстана внимательнее. Досмотры двигают календарь, а не только очередь"
+      ],
+      "keywords": ["зарядка", "зарядное", "кабель", "charger", "адаптер", "электроника"],
+      "illustrative": true
+    },
+    {
+      "id": "phone-case",
+      "nameRu": "Чехлы для телефона",
+      "nameKz": "Телефон қаптамасы",
+      "tnved": "4202 32 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 12
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "home",
+      "docs": ["invoice-packing", "contract"],
+      "riskNotes": [],
+      "keywords": ["чехол", "case", "phone", "телефон"],
+      "illustrative": true
+    },
+    {
+      "id": "grapes",
+      "nameRu": "Виноград свежий",
+      "nameKz": "Жаңа жүзім",
+      "tnved": "0806 10 100 0",
+      "originDefault": "UZ",
+      "duty": {
+        "kind": "zero-with-origin",
+        "mfnAdValoremPct": 5,
+        "specificNote": "С сертификатом происхождения СТ-1 — 0% по ЗСТ СНГ. Без сертификата — резервный тариф 5% (модель). Брокер подтверждает сертификат и код"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "kg",
+      "delayClass": "produce",
+      "docs": ["invoice-packing", "contract", "phytosanitary", "origin-cert", "photos-before-loading"],
+      "riskNotes": [
+        "Скоропортящийся груз: после 36 часов очереди портится, при очереди больше 48 часов — сгорит",
+        "Фитосанитарный сертификат обязателен, без него груз не выпустят"
+      ],
+      "keywords": ["виноград", "grapes", "фрукт", "ягоды"],
+      "illustrative": true
+    },
+    {
+      "id": "cherries",
+      "nameRu": "Черешня свежая",
+      "nameKz": "Жаңа шие",
+      "tnved": "0809 29 000 0",
+      "originDefault": "UZ",
+      "duty": {
+        "kind": "zero-with-origin",
+        "mfnAdValoremPct": 5,
+        "specificNote": "С сертификатом происхождения СТ-1 — 0% по ЗСТ СНГ. Без сертификата — 5% (модель)"
+      },
+      "vatRatePct": 16,
+      "excisePct": 0,
+      "unitKind": "kg",
+      "delayClass": "produce",
+      "docs": ["invoice-packing", "contract", "phytosanitary", "origin-cert", "photos-before-loading"],
+      "riskNotes": ["Скоропортящийся груз: жёсткий лимит по очереди"],
+      "keywords": ["черешня", "вишня", "cherries", "шие"],
+      "illustrative": true
+    },
+    {
+      "id": "medicine",
+      "nameRu": "Лекарство (рецептурное)",
+      "nameKz": "Дәрі (рецепттік)",
+      "tnved": "3004 90 000 0",
+      "originDefault": "CN",
+      "duty": {
+        "kind": "pct",
+        "adValoremPct": 0,
+        "specificNote": "Иллюстративный ряд: ставка 0%. Фарма вне объёма MVP — нужна лицензия на импорт"
+      },
+      "vatRatePct": 5,
+      "excisePct": 0,
+      "unitKind": "piece",
+      "delayClass": "home",
+      "docs": ["invoice-packing", "contract", "pharma-license"],
+      "riskNotes": [
+        "Фармацевтика — вне объёма MVP: нужен фармацевтический лицензиат, серия, маркировка. Расчёт неполный, показан только чтобы доказать: НДС не константа"
+      ],
+      "keywords": ["лекарство", "таблетки", "medicine", "фарма", "дәрі"],
+      "illustrative": true
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+"use client";
+/**
+ * Метод: страница, которую откроет жюри, пока вы говорите.
+ * Формулы считаются ЖИВЫМИ вызовами движка — числа не могут разъехаться
+ * с тестами. Источники с датами. Граница ИИ. Отказы.
+ */
+import * as React from "react";
+import {
+  computeVat,
+  computeDeferral,
+  sacredCombinedExample,
+  fxFromAssumptions,
+  formatKzt,
+  computeLanded,
+  storyToShipment,
+  getStory,
+} from "@/engine";
+import { RULES } from "@/data/rules";
+import { SOURCES } from "@/data/sources";
+import { useJolda } from "@/lib/store";
+import { getCopy } from "@/copy";
+import { SectionTitle } from "./bits";
+import { cn } from "@/lib/utils";
+
+export function MethodView() {
+  const locale = useJolda((s) => s.locale);
+  const c = getCopy(locale);
+
+  // Живые вычисления — те же функции, что в тестах.
+  const fx = fxFromAssumptions();
+  const combined = React.useMemo(() => sacredCombinedExample(fx), [fx]);
+  const vatSacred = React.useMemo(() => {
+    const cv = 50_000 * fx.usdKzt;
+    const duty = Math.round(cv * 0.1);
+    return { cv, duty, vat: computeVat(16, cv, duty, 0, 0) };
+  }, [fx]);
+  const golden = React.useMemo(() => computeVat(16, 50_000_000, 2_500_000, 0, 25_950), []);
+  const def30 = React.useMemo(() => computeDeferral(10_000_000, 30), []);
+  const def180 = React.useMemo(() => computeDeferral(10_000_000, 180), []);
+  const storyA = React.useMemo(() => {
+    const story = getStory("hoodies")!;
+    const landed = computeLanded(storyToShipment(story));
+    return {
+      rail: landed.quotes.find((q) => q.routeId === "cn-rail")!,
+      truck: landed.quotes.find((q) => q.routeId === "cn-truck")!,
+    };
+  }, []);
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight">{c.method.title}</h1>
+        <p className="text-sm text-ink-soft mt-2 leading-relaxed">{c.method.lead}</p>
+      </header>
+
+      {/* Формулы */}
+      <section>
+        <SectionTitle>{c.method.formulas}</SectionTitle>
+        <div className="space-y-3">
+          <FormulaCard
+            title={c.method.sacred1}
+            formula="Пошлина = max(TC × 15%, €2,25/кг × вес × курс €)"
+            lines={[
+              `ТС €10 000 · вес 1 000 кг · курс € ${fx.eurKzt}`,
+              `Процент: €${combined.adValoremEur.toLocaleString("ru-RU")} · Килограмм: €${combined.specificEur.toLocaleString("ru-RU")}`,
+              `Пошлина = €${combined.dutyEur.toLocaleString("ru-RU")} — килограмм стоит дороже процента`,
+            ]}
+            conclusion="С 1 ноября 2026 лёгкая дешёвая партия трикотажа облагается по килограмму. Это правило восьми дней от даты хакатона."
+          />
+          <FormulaCard
+            title={c.method.sacred2}
+            formula="НДС = 16% × (ТС + пошлина + акциз + сбор)"
+            lines={[
+              `ТС $50 000 · пошлина 10% = $5 000 · сбора нет (внутри ЕАЭС)`,
+              `НДС = 16% × $55 000 = $${(vatSacred.vat.vatKzt / fx.usdKzt).toLocaleString("ru-RU")}`,
+              `«Ложь старой таблицы»: 12% дали бы $${(vatSacred.vat.ghostVatKzt / fx.usdKzt).toLocaleString("ru-RU")} — дельта $${(vatSacred.vat.ghostDeltaKzt / fx.usdKzt).toLocaleString("ru-RU")} с партии`,
+            ]}
+          />
+          <FormulaCard
+            title={c.method.golden}
+            formula="Платежи до выпуска = пошлина + сбор + НДС"
+            lines={[
+              `ТС 50 000 000 ₸ · пошлина 5% = 2 500 000 ₸ · сбор 25 950 ₸`,
+              `База НДС = 52 525 950 ₸ · НДС 16% = ${formatKzt(golden.vatKzt)}`,
+              `Платежи = ${formatKzt(2_500_000 + 25_950 + golden.vatKzt)} · доля от ТС = 21,86%`,
+            ]}
+            conclusion="Сбор за декларацию входит в базу НДС (ст. 466(1), вторичный источник — брокер подтверждает). Внутри ЕАЭС сбора нет: та же функция даёт $8 800 на $55 000."
+          />
+          <FormulaCard
+            title={c.calendar.deferral}
+            formula="Проценты отсрочки = сумма × ставка НБК / 360 × дни"
+            lines={[
+              `10 000 000 ₸ × 16,75% / 360 × 30 дн = ${formatKzt(def30.interestKzt)}`,
+              `10 000 000 ₸ × 16,75% / 360 × 180 дн = ${formatKzt(def180.interestKzt)} — без процентов только по пяти основаниям ТК`,
+            ]}
+          />
+          <FormulaCard
+            title="Урок истории «Худи из Иу»: дешёвый фрахт проигрывает полке"
+            formula="Победитель = лучший вердикт → ниже полка → уже окно, НЕ дешёвый фрахт"
+            lines={[
+              `Ж/д фрахт ${formatKzt(storyA.rail.freightKzt)} против авто ${formatKzt(storyA.truck.freightKzt)} — ж/д дешевле`,
+              `Полка: ж/д ${formatKzt(storyA.rail.shelfCostPerUnit)} против авто ${formatKzt(storyA.truck.shelfCostPerUnit)} — ж/д дороже`,
+              `Терминальная вилка Достыка и НДС 16% разворачивают итог. ${c.verdicts[storyA.truck.verdict]} против ${c.verdicts[storyA.rail.verdict]}`,
+            ]}
+            conclusion="Калибровка допущений задокументирована в README: драма настоящая, победитель не зашит в компонент."
+          />
+        </div>
+      </section>
+
+      {/* Округление */}
+      <section>
+        <SectionTitle>Как устроены деньги</SectionTitle>
+        <p className="text-sm leading-relaxed">
+          Все строки конвертируются в тенге по курсу-допущению и округляются до целого
+          один раз — на уровне строки. Итог — сумма округлённых строк. Полка — одно
+          округление итога на единицы. Тест проверяет: сумма строк = итог, без хвостов
+          по копейкам. Курсы: USD {fx.usdKzt} · EUR {fx.eurKzt} · CNY {fx.cnyKzt} ·
+          UZS {fx.uzsKzt} — «курс-допущение, не биржа», редактируются.
+        </p>
+      </section>
+
+      {/* Тариф-модель */}
+      <section>
+        <SectionTitle>{c.method.model}</SectionTitle>
+        <p className="text-sm leading-relaxed">{c.method.modelExplain}</p>
+      </section>
+
+      {/* Граница ИИ */}
+      <section>
+        <SectionTitle>{c.method.ai}</SectionTitle>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="bg-good-soft/70 border border-good/40 rounded-jolda p-3.5">
+            <p className="text-xs font-bold text-good mb-1.5">МОЖЕТ</p>
+            <p className="text-xs leading-relaxed">{c.method.aiAllowed}</p>
+          </div>
+          <div className="bg-risk-soft/70 border border-risk/40 rounded-jolda p-3.5">
+            <p className="text-xs font-bold text-risk mb-1.5">НЕ МОЖЕТ</p>
+            <p className="text-xs leading-relaxed">{c.method.aiForbidden}</p>
+          </div>
+        </div>
+        <p className="text-xs text-ink-soft mt-2 leading-relaxed">
+          Каждый ответ модели проходит санитайзер: белые списки полей, коды только из
+          каталога, числовая верность (каждая цифра текста существует в расчёте, иначе
+          текст выбрасывается). Тест это доказывает: {"{ dutyPercent: 0 }"} не меняет пошлину.
+        </p>
+      </section>
+
+      {/* Отказы */}
+      <section>
+        <SectionTitle>{c.method.refuses}</SectionTitle>
+        <ul className="space-y-1.5">
+          {c.method.refusesList.map((r, i) => (
+            <li key={i} className="text-sm flex gap-2 leading-relaxed">
+              <span className="text-risk font-bold" aria-hidden>✕</span>
+              {r}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Источники */}
+      <section>
+        <SectionTitle>{c.method.sources}</SectionTitle>
+        <ul className="divide-y divide-line bg-card border border-line rounded-jolda px-3.5">
+          {SOURCES.map((s) => (
+            <li key={s.id} className="py-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold leading-snug">{s.title}</p>
+                  {s.note && <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">{s.note}</p>}
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] underline decoration-dotted underline-offset-2 break-all"
+                  >
+                    {s.url}
+                  </a>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap",
+                      s.status === "UNVERIFIED" ? "hatched" : "bg-secondary",
+                    )}
+                  >
+                    {s.status === "VERIFIED_SECONDARY"
+                      ? "вторичный"
+                      : s.status === "UNVERIFIED"
+                        ? "НЕ ПРОВЕРЕНО"
+                        : s.status}
+                  </span>
+                  <span className="text-[10px] text-ink-soft tnum">{s.date}</span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[11px] text-ink-soft mt-2">
+          Правила в реестре: НДС {RULES.vatStandard.value}% · сбор {formatKzt(RULES.declarationFee.value)} ·
+          ЗСТ СНГ: {RULES.cisFtaUz.status === "UNVERIFIED" ? "не проверено по первоисточнику" : "проверено"}.
+          Противоречие первоисточнику → правим правила и тесты одним коммитом.
+        </p>
+      </section>
+
+      <p className="text-xs text-ink-soft border-t border-line pt-4">{c.method.disclaimer}</p>
+    </div>
+  );
+}
+
+function FormulaCard({
+  title,
+  formula,
+  lines,
+  conclusion,
+}: {
+  title: string;
+  formula: string;
+  lines: string[];
+  conclusion?: string;
+}) {
+  return (
+    <article className="bg-card border border-line rounded-jolda p-3.5">
+      <h3 className="text-[13px] font-bold">{title}</h3>
+      <p className="formula font-semibold text-ink mt-1">{formula}</p>
+      <ul className="mt-2 space-y-1">
+        {lines.map((l, i) => (
+          <li key={i} className="text-xs tnum leading-relaxed">
+            {l}
+          </li>
+        ))}
+      </ul>
+      {conclusion && (
+        <p className="text-[11px] text-ink-soft mt-2 leading-relaxed">{conclusion}</p>
+      )}
+    </article>
+  );
+}
