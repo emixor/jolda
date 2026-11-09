@@ -3,6 +3,9 @@
  * Кроссовер: при каком объёме партии ж/д оживает. Свип гоняет тот же движок
  * (без Монте-Карло ETA — полке окно не нужно), поэтому график совпадает с
  * цифрами на карточках построчно. SVG руками: без библиотек, лог-шкала X.
+ *
+ * График объясняет себя сам: подписи осей, легенда, маркер партии и
+ * точка кроссовера — с числами, без легенд-угадайок.
  */
 import * as React from "react";
 import { crossoverSweep } from "@/engine/crossover";
@@ -16,11 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Users, TrendingUp } from "lucide-react";
 
 const W = 560;
-const H = 220;
-const PAD_L = 44;
-const PAD_R = 12;
-const PAD_T = 12;
-const PAD_B = 28;
+const H = 250;
+const PAD_L = 52;
+const PAD_R = 16;
+const PAD_T = 30;
+const PAD_B = 42;
 
 export function CrossoverPanel({
   shipment,
@@ -64,16 +67,37 @@ export function CrossoverPanel({
   const yTicks = [yMin, (yMin + yMax) / 2, yMax];
 
   const userPoint = series.find((p) => p.units === userUnits);
+  const flipPoint = exactFlipUnits != null ? series.find((p) => p.units >= exactFlipUnits) : undefined;
+  const userLeftOfFlip = exactFlipUnits != null && userUnits < exactFlipUnits;
+
+  // Подписи маркеров не должны вылезать за края — прижимаем к рамке.
+  const labelX = (x: number, textW: number) => Math.max(PAD_L + textW / 2, Math.min(W - PAD_R - textW / 2, x));
 
   return (
-    <section aria-label={c.crossover.title} className="mb-4">
-      <div className="bg-card border border-line rounded-jolda p-4">
-        <SectionTitle className="mb-2">
+    <section aria-label={c.crossover.title} className="mb-6">
+      <div className="bg-card border border-line rounded-jolda p-4 sm:p-5">
+        <SectionTitle className="!mb-2">
           <span className="flex items-center gap-2">
-            <TrendingUp className="size-4" aria-hidden /> {c.crossover.title}
+            <TrendingUp className="size-4.5" aria-hidden /> {c.crossover.title}
           </span>
         </SectionTitle>
-        <p className="text-[11px] text-ink-soft leading-relaxed mb-3">{c.crossover.note}</p>
+        <p className="text-[13px] text-ink-soft leading-relaxed mb-3">{c.crossover.note}</p>
+
+        {/* Легенда до графика — цвет + слово + пояснение */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-2 text-[13px]">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-4 h-[3px] bg-saffron rounded" aria-hidden />
+            {c.crossover.railLine}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-4 h-[3px] bg-ink-soft rounded" aria-hidden />
+            {c.crossover.truckLine}
+          </span>
+          <span className="flex items-center gap-1.5 text-ink-soft">
+            <span className="inline-block w-[3px] h-3.5 bg-saffron rounded" aria-hidden />
+            {c.crossover.yourBatch}: {userUnits.toLocaleString("ru-RU")}
+          </span>
+        </div>
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -81,18 +105,30 @@ export function CrossoverPanel({
           role="img"
           aria-label={`График полки ж/д и авто по размеру партии. ${sweep.sentenceRu}`}
         >
-          {/* Сетка Y */}
+          {/* Оси */}
+          <line x1={PAD_L} x2={PAD_L} y1={PAD_T - 6} y2={H - PAD_B} className="stroke-ink-soft/50" strokeWidth="1" />
+          <line x1={PAD_L} x2={W - PAD_R} y1={H - PAD_B} y2={H - PAD_B} className="stroke-ink-soft/50" strokeWidth="1" />
+
+          {/* Подписи осей */}
+          <text x={10} y={PAD_T + 2} className="fill-ink-soft" fontSize="10.5" transform={`rotate(-90 10 ${PAD_T + 2})`} textAnchor="end">
+            {c.crossover.axisY}
+          </text>
+          <text x={W - PAD_R} y={H - 6} textAnchor="end" className="fill-ink-soft" fontSize="10.5">
+            {c.crossover.axisX}
+          </text>
+
+          {/* Сетка Y + значения */}
           {yTicks.map((v, i) => (
             <g key={i}>
               <line x1={PAD_L} x2={W - PAD_R} y1={py(v)} y2={py(v)} className="stroke-line" strokeWidth="1" strokeDasharray="2 4" />
-              <text x={PAD_L - 6} y={py(v) + 3.5} textAnchor="end" className="fill-ink-soft tnum" fontSize="10">
+              <text x={PAD_L - 7} y={py(v) + 3.5} textAnchor="end" className="fill-ink-soft tnum" fontSize="10.5">
                 {Math.round(v).toLocaleString("ru-RU")}
               </text>
             </g>
           ))}
           {/* Тики X */}
           {ticks.map((u) => (
-            <text key={u} x={px(u)} y={H - 8} textAnchor="middle" className="fill-ink-soft tnum" fontSize="10">
+            <text key={u} x={px(u)} y={H - PAD_B + 15} textAnchor="middle" className="fill-ink-soft tnum" fontSize="10.5">
               {u.toLocaleString("ru-RU")}
             </text>
           ))}
@@ -101,13 +137,13 @@ export function CrossoverPanel({
           <path d={path("truckShelfKzt")} fill="none" className="stroke-ink-soft" strokeWidth="2" />
           <path d={path("railShelfKzt")} fill="none" className="stroke-saffron" strokeWidth="2.5" />
 
-          {/* Точка кроссовера */}
-          {exactFlipUnits != null && userPoint && (
+          {/* Точка кроссовера — пунктир, круг и подпись со значением */}
+          {exactFlipUnits != null && flipPoint && (
             <g>
               <line
                 x1={px(exactFlipUnits)}
                 x2={px(exactFlipUnits)}
-                y1={PAD_T}
+                y1={PAD_T - 6}
                 y2={H - PAD_B}
                 className="stroke-ink"
                 strokeWidth="1"
@@ -115,46 +151,40 @@ export function CrossoverPanel({
               />
               <circle
                 cx={px(exactFlipUnits)}
-                cy={py(series.find((p) => p.units >= exactFlipUnits)?.railShelfKzt ?? userPoint.railShelfKzt)}
-                r="4"
+                cy={py(flipPoint.railShelfKzt)}
+                r="4.5"
                 className="fill-ink"
               />
+              <text
+                x={labelX(px(exactFlipUnits), 120)}
+                y={PAD_T - 8}
+                textAnchor="middle"
+                className="fill-ink font-semibold tnum"
+                fontSize="11"
+              >
+                {c.crossover.flipLabel} · {exactFlipUnits.toLocaleString("ru-RU")} {c.crossover.units}
+              </text>
             </g>
           )}
 
           {/* Маркер партии пользователя */}
           {userPoint && (
             <g>
-              <line x1={px(userUnits)} x2={px(userUnits)} y1={PAD_T} y2={H - PAD_B} className="stroke-saffron" strokeWidth="1.5" />
-              <circle cx={px(userUnits)} cy={py(userPoint.truckShelfKzt)} r="4" className="fill-paper stroke-ink-soft" strokeWidth="2" />
-              <circle cx={px(userUnits)} cy={py(userPoint.railShelfKzt)} r="4" className="fill-paper stroke-saffron" strokeWidth="2" />
+              <line x1={px(userUnits)} x2={px(userUnits)} y1={PAD_T - 6} y2={H - PAD_B} className="stroke-saffron" strokeWidth="1.5" />
+              <circle cx={px(userUnits)} cy={py(userPoint.truckShelfKzt)} r="4.5" className="fill-paper stroke-ink-soft" strokeWidth="2" />
+              <circle cx={px(userUnits)} cy={py(userPoint.railShelfKzt)} r="4.5" className="fill-paper stroke-saffron" strokeWidth="2" />
             </g>
           )}
         </svg>
 
-        {/* Легенда + приговор */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[11px]">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-4 h-0.5 bg-saffron rounded" aria-hidden />
-            {c.crossover.railLine}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-4 h-0.5 bg-ink-soft rounded" aria-hidden />
-            {c.crossover.truckLine}
-          </span>
-          <span className="flex items-center gap-1.5 text-ink-soft">
-            <span className="inline-block w-0.5 h-3 bg-saffron rounded" aria-hidden />
-            {c.crossover.yourBatch}: {userUnits.toLocaleString("ru-RU")}
-          </span>
-        </div>
-
-        <p className="text-sm font-semibold mt-2.5 leading-snug">
+        {/* Приговор */}
+        <p className="text-sm font-semibold mt-3 leading-snug">
           {exactFlipUnits != null ? (
             <>
               {c.crossover.flipPoint}{" "}
               <span className="tnum">{exactFlipUnits.toLocaleString("ru-RU")}</span>{" "}
               {c.crossover.units}
-              {userUnits < exactFlipUnits ? (
+              {userLeftOfFlip && userPoint ? (
                 <span className="text-ink-soft font-normal">
                   {" "}
                   — полка ж/д на вашей партии: {formatKzt(sweep.userRailShelfKzt)} против{" "}
@@ -167,14 +197,14 @@ export function CrossoverPanel({
           )}
         </p>
 
-        {exactFlipUnits != null && userUnits < exactFlipUnits && (
+        {userLeftOfFlip && (
           <Button
             variant="outline"
             size="sm"
-            className="mt-2.5 h-8 border-line bg-transparent hover:bg-accent"
+            className="mt-3 h-10 border-line bg-transparent hover:bg-accent"
             onClick={() => setView("pool")}
           >
-            <Users className="size-3.5" /> {c.crossover.openPool}
+            <Users className="size-4" /> {c.crossover.openPool}
           </Button>
         )}
       </div>

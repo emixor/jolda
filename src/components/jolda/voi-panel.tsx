@@ -43,49 +43,49 @@ export function VoiPanel({ shipment }: { shipment: Shipment }) {
   const waHref = `https://wa.me/?text=${encodeURIComponent(voiWhatsAppText(voi))}`;
 
   return (
-    <section aria-label={c.voi.title} className="mb-4">
-      <div className="bg-card border border-line rounded-jolda p-4">
-        <SectionTitle className="mb-1.5">
+    <section aria-label={c.voi.title} className="mb-6">
+      <div className="bg-card border border-line rounded-jolda p-4 sm:p-5">
+        <SectionTitle className="!mb-1.5">
           <span className="flex items-center gap-2">
-            <MessageCircleQuestion className="size-4" aria-hidden /> {c.voi.title}
+            <MessageCircleQuestion className="size-4.5" aria-hidden /> {c.voi.title}
           </span>
         </SectionTitle>
-        <p className="text-[11px] text-ink-soft leading-relaxed mb-3">{c.voi.lead}</p>
+        <p className="text-[13px] text-ink-soft leading-relaxed mb-3.5">{c.voi.lead}</p>
 
-        <ol className="space-y-2.5">
+        <ol className="space-y-3">
           {voi.questions.map((q, i) => (
-            <li key={q.fieldKey} className="border-l-2 border-saffron pl-3">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span className="stamp !text-[10px] !px-1.5 shrink-0">#{i + 1}</span>
-                <p className="text-xs font-semibold">{q.titleRu}</p>
-                <span className="text-[11px] text-risk tnum ml-auto whitespace-nowrap">
-                  ±{formatKzt(Math.round(q.swingKzt / 2))}/{voi.routeId.includes("uz") ? "кг" : "шт"}
+            <li key={q.fieldKey} className="border-l-2 border-saffron pl-3.5">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <span className="stamp !text-[11px] !px-1.5 shrink-0">#{i + 1}</span>
+                <p className="text-sm font-semibold">{q.titleRu}</p>
+                <span className="text-xs text-risk tnum ml-auto whitespace-nowrap">
+                  ±{formatKzt(Math.round(q.swingKzt / 2))}/{voi.routeId.includes("uz") ? c.common.units.kg : c.common.units.pieces}
                 </span>
               </div>
-              <p className="text-xs mt-1 leading-relaxed">{q.questionRu}</p>
-              <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">{q.whyRu}</p>
+              <p className="text-[13px] mt-1.5 leading-relaxed">{q.questionRu}</p>
+              <p className="text-xs text-ink-soft mt-1 leading-snug">{q.whyRu}</p>
             </li>
           ))}
         </ol>
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3.5 flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="h-8 border-line bg-transparent hover:bg-accent"
+            className="h-9 border-line bg-transparent hover:bg-accent"
             onClick={copyAll}
           >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
             {c.voi.askAll}
           </Button>
           <a href={waHref} target="_blank" rel="noreferrer">
-            <Button variant="outline" size="sm" className="h-8 border-line bg-transparent hover:bg-accent">
+            <Button variant="outline" size="sm" className="h-9 border-line bg-transparent hover:bg-accent">
               {c.voi.whatsapp}
             </Button>
           </a>
         </div>
-        <p className={cn("mt-2 text-[10px] text-ink-soft/80")}>
-          Размах: {voi.questions.map((q) => `${q.titleRu} — ${formatKzt(q.swingKzt)}`).join(" · ")}
+        <p className={cn("mt-2.5 text-xs text-ink-soft leading-snug")}>
+          {c.voi.perBatch}: {voi.questions.map((q) => `${q.titleRu} — ${formatKzt(q.swingKzt)}`).join(" · ")}
         </p>
       </div>
     </section>

@@ -8,13 +8,17 @@
 import * as React from "react";
 import type { PromiseRecord } from "@/engine/types";
 import { formatKzt } from "@/engine";
-import { FileSearch, Wallet, Coins } from "lucide-react";
+import { useJolda } from "@/lib/store";
+import { getCopy } from "@/copy";
+import { Coins, Wallet } from "lucide-react";
 
 interface AutopsyRow {
   netShiftedKzt: number;
 }
 
 export function LedgerStrip({ promises }: { promises: PromiseRecord[] }) {
+  const locale = useJolda((s) => s.locale);
+  const c = getCopy(locale);
   const [caught, setCaught] = React.useState<number | null>(null);
   const [count, setCount] = React.useState(0);
 
@@ -46,33 +50,32 @@ export function LedgerStrip({ promises }: { promises: PromiseRecord[] }) {
   }, [promises]);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-      <div className="bg-card border border-line rounded-jolda px-3 py-2.5">
-        <p className="text-[10px] uppercase tracking-wide text-ink-soft font-bold flex items-center gap-1.5">
-          <Coins className="size-3" /> Поймано по вскрытиям
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+      <div className="bg-card border border-line rounded-jolda px-3.5 py-3">
+        <p className="kicker flex items-center gap-1.5">
+          <Coins className="size-3.5" /> {c.ledger.caughtTitle}
         </p>
-        <p className="text-lg font-bold tnum leading-tight mt-1">
+        <p className="text-xl font-bold tnum leading-tight mt-1.5">
           {caught == null ? "…" : `${caught.toLocaleString("ru-RU")} ₸`}
         </p>
-        <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-          {count === 0
-            ? "Вскрытий пока нет — счётчик честно на нуле, не по фантазиям."
-            : `${count} вскрыти${count === 1 ? "е" : "й"}: каждая цифра — из разбора счёта, не из маркетинга.`}
+        <p className="text-xs text-ink-soft mt-1 leading-snug">
+          {count === 0 ? c.ledger.caughtZero : `${count} ${c.ledger.caughtSome}`}
         </p>
       </div>
-      <div className="bg-card border border-line rounded-jolda px-3 py-2.5">
-        <p className="text-[10px] uppercase tracking-wide text-ink-soft font-bold flex items-center gap-1.5">
-          <Wallet className="size-3" /> Портфель
+      <div className="bg-card border border-line rounded-jolda px-3.5 py-3">
+        <p className="kicker flex items-center gap-1.5">
+          <Wallet className="size-3.5" /> {c.ledger.portfolioTitle}
         </p>
-        <p className="text-lg font-bold tnum leading-tight mt-1">
+        <p className="text-xl font-bold tnum leading-tight mt-1.5">
           {promises.length}{" "}
           <span className="text-sm font-semibold">
-            {promises.length === 1 ? "обещание" : "обещаний"}
+            {promises.length === 1 ? c.ledger.promiseOne : c.ledger.promiseMany}
           </span>
         </p>
-        <p className="text-[11px] text-ink-soft mt-0.5 leading-snug tnum">
-          партий на {formatKzt(portfolio.parties)} · спит на границе{" "}
-          {formatKzt(portfolio.border)} (пошлина+НДС+сбор)
+        <p className="text-xs text-ink-soft mt-1 leading-snug tnum">
+          {c.ledger.portfolioNote
+            .replace("{parties}", formatKzt(portfolio.parties))
+            .replace("{border}", formatKzt(portfolio.border))}
         </p>
       </div>
     </div>

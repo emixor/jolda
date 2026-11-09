@@ -15,7 +15,7 @@ import {
 import type { PromiseRecord } from "@/engine/types";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { SectionTitle } from "./bits";
+import { PageTitle } from "./bits";
 import { FxGuardBlock } from "./fx-guard-block";
 import { LedgerStrip } from "./ledger-strip";
 import { Button } from "@/components/ui/button";
@@ -89,7 +89,7 @@ export function ArchiveView() {
   if (promises.length === 0) {
     return (
       <div className="max-w-xl">
-        <SectionTitle>{c.archive.title}</SectionTitle>
+        <PageTitle kicker={c.archive.kicker}>{c.archive.title}</PageTitle>
         <p className="text-sm text-ink-soft bg-card border border-dashed border-line rounded-jolda p-4">
           {c.archive.empty}
         </p>
@@ -99,25 +99,27 @@ export function ArchiveView() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <SectionTitle
+      <PageTitle
+        kicker={c.archive.kicker}
+        lead={c.archive.lead}
         right={
-          <span className="flex items-center gap-3 text-[11px] text-ink-soft normal-case font-normal">
+          <span className="flex items-center gap-3 text-xs text-ink-soft">
             <button
               type="button"
               onClick={() => {
                 exportCsv(promises);
                 toast({ title: c.archive.csvDone });
               }}
-              className="flex items-center gap-1 hover:text-ink transition-colors"
+              className="flex items-center gap-1.5 hover:text-ink transition-colors h-9"
             >
-              <Download className="size-3" /> {c.archive.csv}
+              <Download className="size-4" /> {c.archive.csv}
             </button>
             <span className="hidden sm:inline">{c.archive.localOnly}</span>
           </span>
         }
       >
         {c.archive.title}
-      </SectionTitle>
+      </PageTitle>
       <LedgerStrip promises={promises} />
       <ul className="space-y-2">
         {promises.map((p) => (
@@ -130,16 +132,16 @@ export function ArchiveView() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="stamp">{p.publicId}</span>
                   {p.version > 1 && (
-                    <span className="text-[10px] font-semibold text-ink-soft">
-                      версия {p.version}
+                    <span className="text-xs font-semibold text-ink-soft">
+                      {c.archive.versionWord} {p.version}
                       {p.parentPublicId ? ` ← ${p.parentPublicId}` : ""}
                     </span>
                   )}
                   {expired(p) ? (
-                    <span className="text-[10px] font-semibold text-risk">истекло</span>
+                    <span className="text-xs font-semibold text-risk">{c.archive.expired}</span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-good tnum">
-                      до {formatValidUntil(p.validUntilIso)}
+                    <span className="text-xs font-semibold text-good tnum">
+                      {c.archive.validUntilShort} {formatValidUntil(p.validUntilIso)}
                     </span>
                   )}
                 </div>
@@ -148,31 +150,31 @@ export function ArchiveView() {
                   {p.catalogRow.tnved} · {p.routeId}
                   {p.postId ? ` (${p.postId})` : ""}
                 </p>
-                <p className="text-xs text-ink-soft mt-0.5 tnum">
-                  полка {formatKzt(p.shelfCostPerUnit)}/{p.unitLabelRu} · клиенту{" "}
-                  {formatKzt(p.clientPrice)} · партия {formatKzt(p.totalKzt)} ·{" "}
-                  отпечаток {p.fingerprint}
+                <p className="text-[13px] text-ink-soft mt-0.5 tnum leading-snug">
+                  {c.archive.shelfWord} {formatKzt(p.shelfCostPerUnit)}/{p.unitLabelRu} ·{" "}
+                  {c.archive.clientWord} {formatKzt(p.clientPrice)} · {c.archive.batchWord}{" "}
+                  {formatKzt(p.totalKzt)} · {c.archive.fingerprintWord} {p.fingerprint}
                 </p>
               </div>
               <div className="flex flex-col gap-1.5 shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[11px] border-line bg-transparent hover:bg-accent"
+                  className="h-9 text-xs border-line bg-transparent hover:bg-accent"
                   onClick={() => {
                     setLastPromise(p.publicId);
                     setView("autopsy");
                   }}
                 >
-                  <FileSearch className="size-3" /> {c.archive.open}
+                  <FileSearch className="size-3.5" /> {c.archive.open}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[11px] border-line bg-transparent hover:bg-accent text-risk"
+                  className="h-9 text-xs border-line bg-transparent hover:bg-accent text-risk"
                   onClick={() => removePromise(p.publicId)}
                 >
-                  <Trash2 className="size-3" /> {c.archive.remove}
+                  <Trash2 className="size-3.5" /> {c.archive.remove}
                 </Button>
               </div>
             </div>
@@ -180,8 +182,8 @@ export function ArchiveView() {
           </li>
         ))}
       </ul>
-      <p className={cn("mt-3 text-[11px] text-ink-soft flex items-center gap-1.5")}>
-        <Check className="size-3 text-good" />
+      <p className={cn("mt-3 text-xs text-ink-soft flex items-center gap-1.5 leading-snug")}>
+        <Check className="size-3.5 text-good shrink-0" />
         {c.archive.immutableNote}
       </p>
     </div>
@@ -194,12 +196,6 @@ const DRIFT_STYLE: Record<ReplayResult["status"], string> = {
   DEAD: "bg-risk-soft/70 border-risk/40 text-risk",
 };
 
-const DRIFT_LABEL: Record<ReplayResult["status"], string> = {
-  OK: "В СИЛЕ",
-  AT_RISK: "ПОД УГРОЗОЙ",
-  DEAD: "УМЕРЛО",
-};
-
 /** Дрейф-монитор: пересчёт обещания сегодняшними правилами и курсом.
  *  Сворачивается до статуса; раскрывается в посточную дельту. */
 function DriftMonitor({ promise }: { promise: PromiseRecord }) {
@@ -207,24 +203,29 @@ function DriftMonitor({ promise }: { promise: PromiseRecord }) {
   const c = getCopy(locale);
   const [open, setOpen] = React.useState(false);
   const replay = React.useMemo(() => replayPromise(promise), [promise]);
+  const DRIFT_LABEL: Record<ReplayResult["status"], string> = {
+    OK: c.drift.okLabel,
+    AT_RISK: c.drift.atRiskLabel,
+    DEAD: c.drift.deadLabel,
+  };
 
   return (
     <div className="mt-2.5 pt-2.5 border-t border-line">
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex flex-wrap items-center gap-2 text-left"
+        className="w-full flex flex-wrap items-center gap-2 text-left min-h-9"
         aria-expanded={open}
       >
         <span
           className={cn(
-            "text-[10px] font-bold px-2 py-0.5 rounded-sm border flex items-center gap-1",
+            "text-[11px] font-bold px-2 py-0.5 rounded-sm border flex items-center gap-1",
             DRIFT_STYLE[replay.status],
           )}
         >
-          <Activity className="size-3" aria-hidden /> {DRIFT_LABEL[replay.status]}
+          <Activity className="size-3.5" aria-hidden /> {DRIFT_LABEL[replay.status]}
         </span>
-        <span className="text-[11px] text-ink-soft tnum">
+        <span className="text-[13px] text-ink-soft tnum">
           {c.drift.shelfThen} {replay.shelfFrozenKzt.toLocaleString("ru-RU")} → {c.drift.shelfNow}{" "}
           {replay.shelfNowKzt.toLocaleString("ru-RU")} ₸{" "}
           ({replay.driftPct > 0 ? "+" : ""}
@@ -233,12 +234,10 @@ function DriftMonitor({ promise }: { promise: PromiseRecord }) {
       </button>
       {open && (
         <div className="mt-2 rise-in">
-          <p className="text-[11px] leading-relaxed">{replay.sentenceRu}</p>
+          <p className="text-[13px] leading-relaxed">{replay.sentenceRu}</p>
           <FxGuardBlock record={promise} />
-          <p className="text-[10px] uppercase tracking-wide text-ink-soft mt-2 mb-1 font-semibold">
-            {c.drift.lines}
-          </p>
-          <ul className="max-h-48 overflow-y-auto jolda-scroll text-[11px] tnum space-y-0.5">
+          <p className="kicker !text-[11px] mt-2.5 mb-1.5">{c.drift.lines}</p>
+          <ul className="max-h-48 overflow-y-auto jolda-scroll text-[13px] tnum space-y-1">
             {replay.lines.map((l) => (
               <li
                 key={l.key}

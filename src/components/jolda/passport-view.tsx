@@ -15,7 +15,7 @@
 import * as React from "react";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { SectionTitle } from "./bits";
+import { SectionTitle, PageTitle } from "./bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -310,14 +310,14 @@ export function PassportView() {
   if (promises.length === 0) {
     return (
       <div className="max-w-xl">
-        <SectionTitle>{c.passportView.title}</SectionTitle>
+        <PageTitle>{c.passportView.title}</PageTitle>
         <div className="bg-card border border-dashed border-line rounded-jolda p-4">
           <p className="text-sm text-ink-soft leading-relaxed">{c.passportView.empty}</p>
           <Button
             onClick={() => setView("desk")}
-            className="mt-3 h-9 bg-ink text-paper hover:bg-ink/90 text-xs font-semibold"
+            className="mt-3 h-10 bg-ink text-paper hover:bg-ink/90 text-[13px] font-semibold"
           >
-            <Snowflake className="size-3.5" /> {c.passportView.toDesk}
+            <Snowflake className="size-4" /> {c.passportView.toDesk}
           </Button>
         </div>
       </div>
@@ -326,20 +326,22 @@ export function PassportView() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <SectionTitle right={<span className="stamp">SHA-256</span>}>
+      <PageTitle
+        lead={c.passportView.lead}
+        right={<span className="stamp">SHA-256</span>}
+      >
         {c.passportView.title}
-      </SectionTitle>
-      <p className="text-sm text-ink-soft leading-relaxed">{c.passportView.lead}</p>
+      </PageTitle>
 
       {/* Честная оговорка: целостность ≠ истинность, время — серверное */}
-      <p className="mt-3 flex items-start gap-2 border border-line border-dashed bg-card rounded-jolda p-3 text-[11px] text-ink-soft leading-relaxed">
+      <p className="mt-3 flex items-start gap-2 border border-line border-dashed bg-card rounded-jolda p-3 text-xs text-ink-soft leading-relaxed">
         <ShieldCheck className="size-3.5 text-saffron shrink-0 mt-0.5" aria-hidden />
         {c.passportView.limitsNote}
       </p>
 
       {/* Выбор обещания */}
       <section className="mt-4" aria-label={c.passportView.pickPromise}>
-        <p className="text-[11px] text-ink-soft mb-1.5">{c.passportView.pickHint}</p>
+        <p className="text-xs text-ink-soft mb-1.5">{c.passportView.pickHint}</p>
         <div className="flex flex-wrap gap-1.5" role="group">
           {promises.map((p) => (
             <button
@@ -397,7 +399,7 @@ export function PassportView() {
                 {c.passportView.noEventsHint}
               </p>
               <div className="mt-3 grid gap-1.5 max-w-md">
-                <Label htmlFor="passport-first-note" className="text-[11px] text-ink-soft">
+                <Label htmlFor="passport-first-note" className="text-xs text-ink-soft">
                   {c.passportView.noteLabel}
                 </Label>
                 <Input
@@ -429,12 +431,12 @@ export function PassportView() {
                     <p className="text-xs font-bold tracking-wide text-good">
                       {c.passportView.verified}
                     </p>
-                    <p className="mt-1 text-[10px] text-ink-soft break-all tnum" title={chain.verification.headHash ?? ""}>
+                    <p className="mt-1 text-[11px] text-ink-soft break-all tnum" title={chain.verification.headHash ?? ""}>
                       {c.passportView.headHash}: {chain.verification.headHash?.slice(0, 20)}…
                     </p>
                     {chain.headSignature && (
                       <p
-                        className="text-[10px] text-ink-soft break-all tnum"
+                        className="text-[11px] text-ink-soft break-all tnum"
                         title={chain.headSignature}
                       >
                         {c.passportView.hmacLine}: {chain.headSignature.slice(0, 24)}…
@@ -450,12 +452,12 @@ export function PassportView() {
                       {c.passportView.broken}
                     </p>
                     {chain.verification.breakReasonRu && (
-                      <p className="mt-1 text-[11px] text-ink leading-snug">
+                      <p className="mt-1 text-xs text-ink leading-snug">
                         {chain.verification.breakReasonRu}
                       </p>
                     )}
                     {chain.verification.firstBreakSeq != null && (
-                      <p className="mt-0.5 text-[11px] font-semibold tnum">
+                      <p className="mt-0.5 text-xs font-semibold tnum">
                         {c.passportView.breakAt}: №{chain.verification.firstBreakSeq}
                       </p>
                     )}
@@ -541,7 +543,7 @@ export function PassportView() {
 
                   {addMode === "weight" && (
                     <div className="mt-3 grid gap-1.5 max-w-xs">
-                      <Label htmlFor="passport-kg" className="text-[11px] text-ink-soft">
+                      <Label htmlFor="passport-kg" className="text-xs text-ink-soft">
                         {c.passportView.weightLabel}
                       </Label>
                       <div className="flex gap-2">
@@ -566,7 +568,7 @@ export function PassportView() {
 
                   {addMode === "photo" && (
                     <div className="mt-3 grid gap-1.5 max-w-md">
-                      <Label htmlFor="passport-photo" className="text-[11px] text-ink-soft">
+                      <Label htmlFor="passport-photo" className="text-xs text-ink-soft">
                         {c.passportView.photoLabel}
                       </Label>
                       <Input
@@ -576,7 +578,7 @@ export function PassportView() {
                         className="bg-background border-input h-9 text-sm"
                         maxLength={200}
                       />
-                      <p className="text-[10px] text-ink-soft tnum break-all">
+                      <p className="text-[11px] text-ink-soft tnum break-all">
                         noteHash: {photoValue ? fingerprint(photoValue) : "—"}
                       </p>
                       <Button
@@ -596,7 +598,7 @@ export function PassportView() {
 
                   {addMode === "note" && (
                     <div className="mt-3 grid gap-1.5 max-w-md">
-                      <Label htmlFor="passport-note" className="text-[11px] text-ink-soft">
+                      <Label htmlFor="passport-note" className="text-xs text-ink-soft">
                         {c.passportView.noteLabel}
                       </Label>
                       <Input
@@ -622,7 +624,7 @@ export function PassportView() {
               <SectionTitle
                 className="mt-4"
                 right={
-                  <span className="text-[11px] text-ink-soft tnum normal-case font-normal">
+                  <span className="text-xs text-ink-soft tnum normal-case font-normal">
                     {c.passportView.lengthLabel}: {chain.events.length}
                   </span>
                 }
@@ -660,7 +662,7 @@ export function PassportView() {
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="stamp tnum">№{e.seq}</span>
                         <span className="text-sm font-semibold">{eventLabel(e.type)}</span>
-                        <span className="text-[11px] text-ink-soft tnum">{fmtDate(e.createdAtIso)}</span>
+                        <span className="text-xs text-ink-soft tnum">{fmtDate(e.createdAtIso)}</span>
                       </div>
 
                       {parsed.corrupted ? (
@@ -681,7 +683,7 @@ export function PassportView() {
                       )}
 
                       <p
-                        className="mt-1.5 text-[10px] leading-relaxed font-mono break-all"
+                        className="mt-1.5 text-[11px] leading-relaxed font-mono break-all"
                         title={`${e.prevHash} → ${e.hash}`}
                       >
                         <span className={isBroken ? "text-risk font-semibold" : "text-ink-soft"}>

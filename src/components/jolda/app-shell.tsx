@@ -79,60 +79,73 @@ export function AppShell() {
     <div className="min-h-screen flex flex-col bg-paper text-ink">
       {/* Шапка */}
       <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 py-2.5 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setView("desk")}
-            className="wordmark text-lg leading-none tracking-tight shrink-0"
-            aria-label={`${c.brand} — ${c.tagline}`}
-          >
-            JOLDA
-            <span className="text-saffron" aria-hidden>.</span>
-          </button>
-          <span className="hidden sm:inline text-[11px] text-ink-soft border border-line rounded-full px-2 py-0.5 shrink-0">
-            {c.city}
-          </span>
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+          <div className="flex items-center gap-3 h-14">
+            <button
+              type="button"
+              onClick={() => setView("desk")}
+              className="wordmark text-xl leading-none tracking-tight shrink-0 hover:opacity-80 transition-opacity"
+              aria-label={`${c.brand} — ${c.tagline}`}
+            >
+              JOLDA
+              <span className="text-saffron" aria-hidden>.</span>
+            </button>
+            <span className="hidden md:inline text-xs text-ink-soft border border-line rounded-full px-2.5 py-1 shrink-0">
+              {c.city}
+            </span>
+            <span className="hidden lg:inline text-xs text-ink-soft truncate min-w-0">
+              {c.tagline}
+            </span>
 
-          <nav
-            className="ml-auto flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-x-auto jolda-scroll"
-            aria-label="Навигация"
-          >
-            {NAV.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => setView(n.id)}
-                className={cn(
-                  "px-2.5 h-8 rounded-md text-xs font-medium whitespace-nowrap transition-colors",
-                  view === n.id ? "bg-ink text-paper" : "hover:bg-accent text-ink-soft",
-                )}
-                aria-current={view === n.id ? "page" : undefined}
-              >
-                {c.nav[n.key]}
-              </button>
-            ))}
-            <div className="flex items-center gap-0.5 ml-1.5 pl-1.5 border-l border-line" role="group" aria-label="Язык">
-              {LOCALES.map((l) => (
+            <nav
+              className="ml-auto flex items-center gap-0.5 min-w-0 overflow-x-auto jolda-scroll -mx-1 px-1"
+              aria-label={c.shell.navLabel}
+            >
+              {NAV.map((n) => (
                 <button
-                  key={l.id}
+                  key={n.id}
                   type="button"
-                  onClick={() => setLocale(l.id)}
+                  onClick={() => setView(n.id)}
                   className={cn(
-                    "px-1.5 h-7 rounded text-[11px] font-bold",
-                    locale === l.id ? "text-saffron underline underline-offset-4" : "text-ink-soft hover:text-ink",
+                    "px-2.5 sm:px-3 h-9 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors",
+                    view === n.id
+                      ? "bg-ink text-paper"
+                      : "hover:bg-accent text-ink-soft hover:text-ink",
                   )}
-                  aria-pressed={locale === l.id}
+                  aria-current={view === n.id ? "page" : undefined}
                 >
-                  {l.label}
+                  {c.nav[n.key]}
                 </button>
               ))}
-            </div>
-          </nav>
+              <div
+                className="flex items-center gap-0.5 ml-1.5 pl-2 border-l border-line shrink-0"
+                role="group"
+                aria-label={c.shell.langLabel}
+              >
+                {LOCALES.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setLocale(l.id)}
+                    className={cn(
+                      "px-1.5 h-9 rounded text-xs font-bold transition-colors",
+                      locale === l.id
+                        ? "text-saffron underline underline-offset-[6px] decoration-2"
+                        : "text-ink-soft hover:text-ink",
+                    )}
+                    aria-pressed={locale === l.id}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </nav>
+          </div>
         </div>
       </header>
 
       {/* Контент */}
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-6">
+      <main className="flex-1 mx-auto w-full max-w-[1280px] px-4 sm:px-6 py-6 sm:py-8">
         {view === "desk" && <DeskView />}
         {view === "corridor" && <CorridorView />}
         {view === "autopsy" && <AutopsyView />}
@@ -143,13 +156,13 @@ export function AppShell() {
       </main>
 
       {/* Липкий подвал */}
-      <footer className="mt-auto border-t border-line bg-paper">
-        <div className="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <p className="text-[11px] text-ink-soft">{c.footer.rights}</p>
-          <p className="text-[11px] text-ink-soft tnum ml-auto">
+      <footer className="mt-auto border-t border-line bg-paper pb-safe">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 pt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <p className="text-xs text-ink-soft">{c.footer.rights}</p>
+          <p className="text-xs text-ink-soft tnum ml-auto">
             {c.footer.asOf} {ASSUMPTIONS.asOfLabel}
           </p>
-          <span className="stamp !text-[9px]">{c.footer.demo}</span>
+          <span className="stamp !text-[10px]">{c.footer.demo}</span>
         </div>
       </footer>
 
@@ -159,12 +172,13 @@ export function AppShell() {
       <Dialog open={sharedOpen} onOpenChange={setSharedOpen}>
         <DialogContent className="bg-card border-line rounded-jolda max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              Обещание {shared?.view.publicId ?? ""} <span className="stamp">по ссылке</span>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              {c.shell.promiseTitle} {shared?.view.publicId ?? ""}{" "}
+              <span className="stamp">{c.shell.byLink}</span>
             </DialogTitle>
-            <DialogDescription className="text-[11px] tnum">
+            <DialogDescription className="text-xs tnum">
               {shared
-                ? `Действительно до ${formatValidUntil(shared.view.validUntilIso)} · отпечаток ${shared.view.fingerprint}`
+                ? `${c.shell.validUntil} ${formatValidUntil(shared.view.validUntilIso)} · ${c.shell.fingerprint} ${shared.view.fingerprint}`
                 : ""}
             </DialogDescription>
           </DialogHeader>

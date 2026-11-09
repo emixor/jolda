@@ -2,6 +2,7 @@
 /**
  * Префлайт: чек-лист документов со статусами есть/нет/не знаю.
  * «Не знаю» — риск, не зачёт. Прогресс — сколько красных осталось.
+ * Статус — слово + заливка, не только цвет.
  */
 import * as React from "react";
 import { computePreflight } from "@/engine";
@@ -28,12 +29,12 @@ export function PreflightPanel({ shipment }: { shipment: Shipment }) {
   ).length;
 
   return (
-    <section aria-label={c.preflight.title} className="mb-4">
+    <section aria-label={c.preflight.title} className="mb-6">
       <SectionTitle
         right={
           <span
             className={cn(
-              "text-xs font-semibold tnum",
+              "text-[13px] font-semibold tnum",
               reds > 0 ? "text-risk" : "text-good",
             )}
           >
@@ -48,28 +49,32 @@ export function PreflightPanel({ shipment }: { shipment: Shipment }) {
         {preflight.items.map((item) => {
           const st = stateOf(item.code);
           return (
-            <li key={item.code} className="px-3 py-2.5">
-              <div className="flex items-start gap-2.5">
+            <li key={item.code} className="px-3.5 py-3">
+              <div className="flex items-start gap-3">
                 <span
                   className={cn(
                     "shrink-0 mt-0.5",
-                    item.severity === "blocking" ? "text-risk" : item.severity === "warning" ? "text-saffron" : "text-ink-soft",
+                    item.severity === "blocking"
+                      ? "text-risk"
+                      : item.severity === "warning"
+                        ? "text-saffron"
+                        : "text-ink-soft",
                   )}
                 >
                   {item.severity === "blocking" ? (
-                    <CircleAlert className="size-4" />
+                    <CircleAlert className="size-[18px]" />
                   ) : (
-                    <CircleDashed className="size-4" />
+                    <CircleDashed className="size-[18px]" />
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] leading-snug font-medium">{item.labelRu}</p>
-                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">{item.hintRu}</p>
+                  <p className="text-sm leading-snug font-medium">{item.labelRu}</p>
+                  <p className="text-xs text-ink-soft mt-0.5 leading-snug">{item.hintRu}</p>
                 </div>
                 <div
-                  className="flex border border-line rounded-md overflow-hidden shrink-0 h-7"
+                  className="flex border border-line rounded-md overflow-hidden shrink-0 h-9"
                   role="group"
-                  aria-label={`Статус: ${item.labelRu}`}
+                  aria-label={`${c.preflight.title}: ${item.labelRu}`}
                 >
                   {(["have", "unknown", "none"] as CheckState[]).map((s) => (
                     <button
@@ -77,7 +82,7 @@ export function PreflightPanel({ shipment }: { shipment: Shipment }) {
                       type="button"
                       onClick={() => setCheck(item.code, s)}
                       className={cn(
-                        "px-2 text-[10px] font-semibold transition-colors",
+                        "px-2.5 text-xs font-semibold transition-colors",
                         st === s
                           ? s === "have"
                             ? "bg-good text-white"
@@ -88,7 +93,11 @@ export function PreflightPanel({ shipment }: { shipment: Shipment }) {
                       )}
                       aria-pressed={st === s}
                     >
-                      {s === "have" ? c.preflight.have : s === "none" ? c.preflight.none : c.preflight.unknown}
+                      {s === "have"
+                        ? c.preflight.have
+                        : s === "none"
+                          ? c.preflight.none
+                          : c.preflight.unknown}
                     </button>
                   ))}
                 </div>
@@ -97,8 +106,8 @@ export function PreflightPanel({ shipment }: { shipment: Shipment }) {
           );
         })}
       </ul>
-      <p className="mt-1.5 text-[11px] text-ink-soft">
-        {c.preflight.unknownCounts} <CircleCheck className="inline size-3 text-good" /> — цель.
+      <p className="mt-2 text-xs text-ink-soft flex items-center gap-1.5">
+        <CircleCheck className="size-3.5 text-good shrink-0" aria-hidden /> {c.preflight.unknownCounts}
       </p>
     </section>
   );

@@ -24,7 +24,7 @@ import { RULES } from "@/data/rules";
 import { SOURCES } from "@/data/sources";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { SectionTitle } from "./bits";
+import { PageTitle, SectionTitle } from "./bits";
 import { cn } from "@/lib/utils";
 import { Hourglass } from "lucide-react";
 
@@ -55,10 +55,9 @@ export function MethodView() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">{c.method.title}</h1>
-        <p className="text-sm text-ink-soft mt-2 leading-relaxed">{c.method.lead}</p>
-      </header>
+      <PageTitle kicker={c.method.kicker} lead={c.method.lead}>
+        {c.method.title}
+      </PageTitle>
 
       <TimeMachine />
 
@@ -172,16 +171,16 @@ export function MethodView() {
         <SectionTitle>{c.method.sources}</SectionTitle>
         <ul className="divide-y divide-line bg-card border border-line rounded-jolda px-3.5">
           {SOURCES.map((s) => (
-            <li key={s.id} className="py-2.5">
+            <li key={s.id} className="py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold leading-snug">{s.title}</p>
-                  {s.note && <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">{s.note}</p>}
+                  <p className="text-[13px] font-semibold leading-snug">{s.title}</p>
+                  {s.note && <p className="text-xs text-ink-soft mt-0.5 leading-snug">{s.note}</p>}
                   <a
                     href={s.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] underline decoration-dotted underline-offset-2 break-all"
+                    className="text-xs underline decoration-dotted underline-offset-2 break-all"
                   >
                     {s.url}
                   </a>
@@ -189,7 +188,7 @@ export function MethodView() {
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span
                     className={cn(
-                      "text-[10px] font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap",
+                      "text-[11px] font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap",
                       s.status === "UNVERIFIED" ? "hatched" : "bg-secondary",
                     )}
                   >
@@ -199,13 +198,13 @@ export function MethodView() {
                         ? "НЕ ПРОВЕРЕНО"
                         : s.status}
                   </span>
-                  <span className="text-[10px] text-ink-soft tnum">{s.date}</span>
+                  <span className="text-xs text-ink-soft tnum">{s.date}</span>
                 </div>
               </div>
             </li>
           ))}
         </ul>
-        <p className="text-[11px] text-ink-soft mt-2">
+        <p className="text-xs text-ink-soft mt-2.5 leading-relaxed">
           Правила в реестре: НДС {RULES.vatStandard.value}% · сбор {formatKzt(RULES.declarationFee.value)} ·
           ЗСТ СНГ: {RULES.cisFtaUz.status === "UNVERIFIED" ? "не проверено по первоисточнику" : "проверено"}.
           Противоречие первоисточнику → правим правила и тесты одним коммитом.
@@ -229,18 +228,18 @@ function FormulaCard({
   conclusion?: string;
 }) {
   return (
-    <article className="bg-card border border-line rounded-jolda p-3.5">
-      <h3 className="text-[13px] font-bold">{title}</h3>
-      <p className="formula font-semibold text-ink mt-1">{formula}</p>
-      <ul className="mt-2 space-y-1">
+    <article className="bg-card border border-line rounded-jolda p-4">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <p className="formula font-semibold text-ink mt-1.5">{formula}</p>
+      <ul className="mt-2.5 space-y-1">
         {lines.map((l, i) => (
-          <li key={i} className="text-xs tnum leading-relaxed">
+          <li key={i} className="text-[13px] tnum leading-relaxed">
             {l}
           </li>
         ))}
       </ul>
       {conclusion && (
-        <p className="text-[11px] text-ink-soft mt-2 leading-relaxed">{conclusion}</p>
+        <p className="text-xs text-ink-soft mt-2.5 leading-relaxed">{conclusion}</p>
       )}
     </article>
   );

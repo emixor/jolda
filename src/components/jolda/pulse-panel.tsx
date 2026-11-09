@@ -1,7 +1,8 @@
 "use client";
 /**
  * Пульс: что требует внимания прямо сейчас. Правила, не «ИИ-предсказания».
- * Что случилось · почему важно · что делать.
+ * Что случилось · почему важно · что делать. Повторы режем: одна проблема —
+ * одна карточка, максимум 6; остальное — в методе и префлайте.
  */
 import * as React from "react";
 import { computePreflight } from "@/engine";
@@ -10,7 +11,7 @@ import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle } from "./bits";
 import { cn } from "@/lib/utils";
-import { Bell } from "lucide-react";
+import { Bell, CircleAlert, TriangleAlert, Info } from "lucide-react";
 
 interface PulseItem {
   level: "critical" | "attention" | "info";
@@ -40,16 +41,16 @@ export function PulsePanel({
       if (item.severity === "blocking" && st !== "have") {
         out.push({
           level: "critical",
-          whatRu: `${item.labelRu} — ${st === "none" ? "нет" : "не знаю"}`,
+          whatRu: `${item.labelRu} — ${st === "none" ? c.preflight.none : c.preflight.unknown}`,
           whyRu: item.hintRu,
-          nextRu: "Соберите документ до выезда. «Не знаю» — тоже риск.",
+          nextRu: c.pulse.items.docNext,
         });
       } else if (item.severity === "warning" && st === "none") {
         out.push({
           level: "attention",
           whatRu: item.labelRu,
           whyRu: item.hintRu,
-          nextRu: "Уточните у поставщика или брокера — дешевле сейчас, чем на границе.",
+          nextRu: c.pulse.items.warnNext,
         });
       }
     }
@@ -58,42 +59,50 @@ export function PulsePanel({
     if (winner && winner.verdict === "BURN") {
       out.push({
         level: "critical",
-        whatRu: "Выбранный пост сжигает груз",
-        whyRu: "Верхняя граница очереди больше 48 часов — скоропортящийся товар не переживёт.",
-        nextRu: "Переключите пост (если есть) или переносите дату. И предупредите клиента заранее.",
+        whatRu: c.pulse.items.burn,
+        whyRu: c.pulse.items.burnWhy,
+        nextRu: c.pulse.items.burnNext,
       });
     }
     if (winner && (winner.verdict === "NO_SELL" || winner.verdict === "TIGHT")) {
       out.push({
         level: winner.verdict === "NO_SELL" ? "critical" : "attention",
-        whatRu: `Лучшая полка — ${winner.verdict === "NO_SELL" ? "не продаётся" : "впритык"}`,
+        whatRu: winner.verdict === "NO_SELL" ? c.pulse.items.noSell : c.pulse.items.tight,
         whyRu: winner.verdictReasonRu,
-        nextRu:
-          "Торг за EXW, другой потолок цены, или честное «нет» клиенту. Что-если покажет точку безубыточности.",
+        nextRu: c.pulse.items.econNext,
       });
     }
     const rail = landed.quotes.find((q) => q.routeId === "cn-rail");
     if (rail && !rail.isWinner && rail.freightKzt < (winner?.freightKzt ?? Infinity)) {
       out.push({
         level: "info",
-        whatRu: "Дешёвый фрахт проигрывает полке",
-        whyRu: `Ж/д фрахт дешевле (${rail.freightKzt.toLocaleString("ru-RU")} ₸), но терминальная вилка и налоги делают полку дороже.`,
-        nextRu: "Смотрите водопад ж/д карточки — строка «терминальная лотерея».",
+        whatRu: c.pulse.items.cheapFreight,
+        whyRu: c.pulse.items.cheapFreightWhy.replace(
+          "{freight}",
+          rail.freightKzt.toLocaleString("ru-RU"),
+        ),
+        nextRu: c.pulse.items.cheapFreightNext,
       });
     }
 
     return out;
-  }, [shipment, landed, checks]);
+  }, [shipment, landed, checks, c]);
 
   const critical = items.filter((i) => i.level === "critical").length;
 
+  const LEVEL_ICON = {
+    critical: <CircleAlert className="size-4 text-risk" aria-hidden />,
+    attention: <TriangleAlert className="size-4 text-saffron" aria-hidden />,
+    info: <Info className="size-4 text-ink-soft" aria-hidden />,
+  };
+
   return (
-    <section aria-label={c.pulse.title} className="mb-4">
+    <section aria-label={c.pulse.title} className="mb-6">
       <SectionTitle
         right={
           critical > 0 ? (
-            <span className="text-xs font-semibold text-risk tnum">
-              критичных: {critical}
+            <span className="text-[13px] font-semibold text-risk tnum">
+              {c.pulse.critical}: {critical}
             </span>
           ) : undefined
         }
@@ -101,8 +110,8 @@ export function PulsePanel({
         {c.pulse.title}
       </SectionTitle>
       {items.length === 0 ? (
-        <p className="text-xs text-good bg-good-soft border border-good/40 rounded-jolda px-3 py-2.5 flex items-center gap-2">
-          <Bell className="size-3.5" /> {c.pulse.nothing}
+        <p className="text-sm text-good bg-good-soft border border-good/40 rounded-jolda px-3.5 py-3 flex items-center gap-2">
+          <Bell className="size-4" /> {c.pulse.nothing}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -110,7 +119,7 @@ export function PulsePanel({
             <li
               key={i}
               className={cn(
-                "bg-card border rounded-jolda px-3 py-2.5 rise-in",
+                "bg-card border rounded-jolda px-3.5 py-3 rise-in",
                 item.level === "critical"
                   ? "border-risk/60"
                   : item.level === "attention"
@@ -118,10 +127,13 @@ export function PulsePanel({
                     : "border-line",
               )}
             >
-              <p className="text-[13px] font-semibold leading-snug">{item.whatRu}</p>
-              <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">{item.whyRu}</p>
-              <p className="text-[11px] mt-1 leading-snug">
-                <span className="font-semibold">Что делать:</span> {item.nextRu}
+              <p className="text-sm font-semibold leading-snug flex items-start gap-2">
+                {LEVEL_ICON[item.level]}
+                <span>{item.whatRu}</span>
+              </p>
+              <p className="text-[13px] text-ink-soft mt-1 leading-snug">{item.whyRu}</p>
+              <p className="text-[13px] mt-1.5 leading-snug">
+                <span className="font-semibold">{c.pulse.whatNext}:</span> {item.nextRu}
               </p>
             </li>
           ))}
@@ -130,10 +142,10 @@ export function PulsePanel({
       {items.length > 6 && (
         <button
           type="button"
-          className="mt-1.5 text-[11px] text-ink-soft underline decoration-dotted"
+          className="mt-2 text-[13px] text-ink-soft underline decoration-dotted hover:text-ink"
           onClick={() => setView("method")}
         >
-          Остальное — в методе и префлайте.
+          {c.pulse.moreNote}
         </button>
       )}
     </section>

@@ -155,20 +155,18 @@ export function PromiseCard({
       : null;
 
   return (
-    <section aria-label={c.promise.title} className="mb-4">
+    <section aria-label={c.promise.title} className="mb-6">
       <SectionTitle>{c.promise.title}</SectionTitle>
 
       {!record ? (
-        <div className="bg-card border border-line rounded-jolda p-4">
-          <p className="text-xs text-ink-soft leading-relaxed mb-3">
-            Заморозим FX, тариф, код, маршрут, очередь и цену на 48 часов. В обещание уходит
-            окно P10–P90 — то же, что в карточке маршрута. Потом любой счёт можно разобрать
-            в «Вскрытии» — расхождение станет разговором с экспедитором, а не ощущением.
+        <div className="bg-card border border-line rounded-jolda p-4 sm:p-5">
+          <p className="text-[13px] text-ink-soft leading-relaxed mb-4">
+            {c.promise.freezeLead}
           </p>
           <Button
             onClick={freeze}
             disabled={!canCreate}
-            className="w-full h-11 bg-ink text-paper hover:bg-ink/90 text-sm font-semibold"
+            className="w-full h-12 bg-ink text-paper hover:bg-ink/90 text-[15px] font-semibold"
           >
             <Snowflake className="size-4" /> {c.promise.create}
           </Button>
@@ -176,29 +174,29 @@ export function PromiseCard({
       ) : (
         <div className="bg-card border border-ink rounded-jolda shadow-[4px_4px_0_0_var(--ink)] p-4 rise-in">
           {/* Переключатель лица */}
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex border border-line rounded-md overflow-hidden h-8">
+          <div className="flex items-center justify-between gap-2 mb-3.5">
+            <div className="flex border border-line rounded-md overflow-hidden h-9">
               <button
                 type="button"
                 onClick={() => setFace("client")}
                 className={cn(
-                  "px-3 text-xs font-semibold flex items-center gap-1.5",
+                  "px-3 text-[13px] font-semibold flex items-center gap-1.5",
                   face === "client" ? "bg-ink text-paper" : "hover:bg-accent",
                 )}
                 aria-pressed={face === "client"}
               >
-                <Eye className="size-3.5" /> {c.promise.clientFace}
+                <Eye className="size-4" /> {c.promise.clientFace}
               </button>
               <button
                 type="button"
                 onClick={() => setFace("owner")}
                 className={cn(
-                  "px-3 text-xs font-semibold flex items-center gap-1.5",
+                  "px-3 text-[13px] font-semibold flex items-center gap-1.5",
                   face === "owner" ? "bg-ink text-paper" : "hover:bg-accent",
                 )}
                 aria-pressed={face === "owner"}
               >
-                <EyeOff className="size-3.5" /> {c.promise.ownerFace}
+                <EyeOff className="size-4" /> {c.promise.ownerFace}
               </button>
             </div>
             <span className="stamp">{record.publicId}</span>
@@ -206,12 +204,12 @@ export function PromiseCard({
 
           {/* Клиентское лицо — из замороженной записи, не из живого расчёта */}
           {face === "client" ? (
-            <div className="space-y-2.5">
-              <p className="text-sm leading-snug whitespace-pre-line">
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed whitespace-pre-line">
                 {promiseClientText(effectiveRecord!, effectiveRecord!.catalogRow.nameRu)}
               </p>
-              <p className="text-[11px] text-ink-soft">
-                {c.promise.assumptions}: код {record.catalogRow.tnved} · тариф {record.tariffVersion} ·{" "}
+              <p className="text-[13px] text-ink-soft leading-snug">
+                {c.promise.assumptions}: {record.catalogRow.tnved} · {record.tariffVersion} ·{" "}
                 {record.weatherAsOf}
               </p>
             </div>
@@ -254,40 +252,40 @@ export function PromiseCard({
           )}
 
           {/* Действия */}
-          <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
-            <Button onClick={copyText} className="h-9 bg-ink text-paper hover:bg-ink/90 text-xs font-semibold">
-              {face === "client" ? <Copy className="size-3.5" /> : <Check className="size-3.5" />}
+          <div className="flex flex-wrap gap-2 mt-4 pt-3.5 border-t border-line">
+            <Button onClick={copyText} className="h-10 bg-ink text-paper hover:bg-ink/90 text-[13px] font-semibold">
+              {face === "client" ? <Copy className="size-4" /> : <Check className="size-4" />}
               {face === "client" ? c.promise.copy : c.common.copy}
             </Button>
             <Button
               variant="outline"
               onClick={shareLink}
-              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+              className="h-10 border-line bg-transparent hover:bg-accent text-[13px]"
             >
-              <Link2 className="size-3.5" /> {c.promise.share}
+              <Link2 className="size-4" /> {c.promise.share}
             </Button>
             <Button
               variant="outline"
               onClick={shareWhatsApp}
-              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+              className="h-10 border-line bg-transparent hover:bg-accent text-[13px]"
             >
-              <MessageCircle className="size-3.5" /> {c.promise.whatsapp}
+              <MessageCircle className="size-4" /> {c.promise.whatsapp}
             </Button>
             <Button
               variant="outline"
               onClick={() => window.print()}
               title={c.promise.printNote}
-              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+              className="h-10 border-line bg-transparent hover:bg-accent text-[13px]"
             >
-              <Printer className="size-3.5" /> {c.promise.print}
+              <Printer className="size-4" /> {c.promise.print}
             </Button>
             {priceDirty ? (
               <Button
                 onClick={freezeVersion}
                 disabled={savingV2}
-                className="h-9 bg-saffron text-ink hover:bg-saffron/90 text-xs font-semibold"
+                className="h-10 bg-saffron text-ink hover:bg-saffron/90 text-[13px] font-semibold"
               >
-                <Snowflake className="size-3.5" /> {c.promise.freezeVersion} · v{record.version + 1}
+                <Snowflake className="size-4" /> {c.promise.freezeVersion} · v{record.version + 1}
               </Button>
             ) : (
               <Button
@@ -296,14 +294,14 @@ export function PromiseCard({
                   setRecord(null);
                   setClientPrice(null);
                 }}
-                className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+                className="h-10 border-line bg-transparent hover:bg-accent text-[13px]"
               >
                 {c.promise.newVersion}
               </Button>
             )}
           </div>
-          <p className="mt-2 text-[11px] text-ink-soft tnum">
-            {c.promise.fingerprint}: {record.fingerprint} · до {formatValidUntil(record.validUntilIso)}
+          <p className="mt-2.5 text-[13px] text-ink-soft tnum leading-snug">
+            {c.promise.fingerprint}: {record.fingerprint} · {c.promise.validUntil} — {formatValidUntil(record.validUntilIso)}
             {record.parentPublicId ? ` · v${record.version} ← ${record.parentPublicId}` : ""}
           </p>
         </div>

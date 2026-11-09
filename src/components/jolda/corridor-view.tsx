@@ -8,7 +8,7 @@ import * as React from "react";
 import { CORRIDORS, ROUTES, getStory } from "@/engine";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { SectionTitle, RawSourceChip } from "./bits";
+import { PageTitle, RawSourceChip } from "./bits";
 import { cn } from "@/lib/utils";
 
 const CORRIDOR_COLORS: Record<string, string> = {
@@ -28,6 +28,7 @@ export function CorridorView() {
   const story = getStory(storyId ?? "");
   const activeRoutes = ROUTES.filter((r) => r.origin === shipment.origin).map((r) => r.id);
   const mc = CORRIDORS.middleCorridor;
+  const m = c.corridorView.map;
 
   /** Клик по пути: загрузить историю И вернуться к расчёту — как обещает подпись. */
   const goToStory = (id: string) => {
@@ -36,145 +37,152 @@ export function CorridorView() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <div className="min-w-0">
-        <SectionTitle right={<span className="text-[11px] text-ink-soft normal-case font-normal">{c.corridorView.subtitle}</span>}>
-          {c.corridorView.title}
-        </SectionTitle>
+    <div>
+      <PageTitle kicker={c.city} lead={c.corridorView.subtitle}>
+        {c.corridorView.title}
+      </PageTitle>
 
-        <div className="bg-card border border-line rounded-jolda p-3 sm:p-4">
-          <svg
-            viewBox="0 0 340 560"
-            className="w-full max-w-md mx-auto"
-            role="img"
-            aria-label={`Карта коридоров: ${c.corridorView.title}`}
-          >
-            {/* Пути */}
-            <path
-              d="M170 80 L60 200 L120 300 L170 380"
-              fill="none"
-              stroke={CORRIDOR_COLORS["cn-rail"]}
-              strokeWidth={activeRoutes.includes("cn-rail") ? 4 : 2.5}
-              strokeDasharray={activeRoutes.includes("cn-rail") ? undefined : "6 5"}
-              className="corridor-path cursor-pointer"
-              onClick={() => goToStory("hoodies")}
-            />
-            <path
-              d="M170 80 L280 190 L220 300 L170 380"
-              fill="none"
-              stroke={CORRIDOR_COLORS["cn-truck"]}
-              strokeWidth={activeRoutes.includes("cn-truck") ? 4 : 2.5}
-              strokeDasharray={activeRoutes.includes("cn-truck") ? undefined : "6 5"}
-              className="corridor-path cursor-pointer"
-              onClick={() => goToStory("hoodies")}
-            />
-            <path
-              d="M170 380 L170 490"
-              fill="none"
-              stroke={CORRIDOR_COLORS["uz-truck"]}
-              strokeWidth={activeRoutes.includes("uz-truck") ? 4 : 2.5}
-              strokeDasharray={activeRoutes.includes("uz-truck") ? undefined : "6 5"}
-              className="corridor-path cursor-pointer"
-              onClick={() => goToStory("grapes")}
-            />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="min-w-0">
+          <div className="bg-card border border-line rounded-jolda p-3 sm:p-4">
+            <svg
+              viewBox="0 0 340 560"
+              className="w-full max-w-md mx-auto"
+              role="img"
+              aria-label={`Карта коридоров: ${c.corridorView.title}`}
+            >
+              {/* Пути */}
+              <path
+                d="M170 80 L60 200 L120 300 L170 380"
+                fill="none"
+                stroke={CORRIDOR_COLORS["cn-rail"]}
+                strokeWidth={activeRoutes.includes("cn-rail") ? 4 : 2.5}
+                strokeDasharray={activeRoutes.includes("cn-rail") ? undefined : "6 5"}
+                className="corridor-path cursor-pointer"
+                onClick={() => goToStory("hoodies")}
+              />
+              <path
+                d="M170 80 L280 190 L220 300 L170 380"
+                fill="none"
+                stroke={CORRIDOR_COLORS["cn-truck"]}
+                strokeWidth={activeRoutes.includes("cn-truck") ? 4 : 2.5}
+                strokeDasharray={activeRoutes.includes("cn-truck") ? undefined : "6 5"}
+                className="corridor-path cursor-pointer"
+                onClick={() => goToStory("hoodies")}
+              />
+              <path
+                d="M170 380 L170 490"
+                fill="none"
+                stroke={CORRIDOR_COLORS["uz-truck"]}
+                strokeWidth={activeRoutes.includes("uz-truck") ? 4 : 2.5}
+                strokeDasharray={activeRoutes.includes("uz-truck") ? undefined : "6 5"}
+                className="corridor-path cursor-pointer"
+                onClick={() => goToStory("grapes")}
+              />
 
-            {/* Города */}
-            <City x={170} y={70} label="Иу / Гуанчжоу" sub="Китай" />
-            <City x={48} y={205} label="Достык" sub="терминалы · ж/д" small />
-            <City x={295} y={185} label="Хоргос" sub="авто" small />
-            <City x={170} y={380} label="Шымкент" sub="вы здесь" center />
-            <City x={170} y={505} label="Ташкент" sub="Узбекистан" />
+              {/* Города */}
+              <City x={170} y={70} label={m.yiwu} sub={m.china} />
+              <City x={48} y={205} label={m.dostyk} sub={m.dostykSub} small />
+              <City x={295} y={185} label={m.khorgos} sub={m.khorgosSub} small />
+              <City x={170} y={380} label={m.shymkent} sub={m.here} center />
+              <City x={170} y={505} label={m.tashkent} sub={m.uzbekistan} />
 
-            {/* Посты-точки */}
-            <Post x={120} y={300} label="Б. Конысбаева" />
-            <Post x={222} y={300} label="Капланбек" />
+              {/* Посты-точки */}
+              <Post x={120} y={300} label={m.konysbayeva} />
+              <Post x={222} y={300} label={m.kaplanbek} />
 
-            {/* Легенда-подписи коридоров */}
-            <text x={64} y={130} className="fill-[#B42318]" fontSize="10" fontWeight="600">
-              Ж/Д СБОРНЫЙ
-            </text>
-            <text x={222} y={128} className="fill-[#8a6a05]" fontSize="10" fontWeight="600">
-              АВТО ИЗ КИТАЯ
-            </text>
-            <text x={182} y={450} className="fill-[#1C6B43]" fontSize="10" fontWeight="600">
-              ТАШКЕНТ — АВТО
-            </text>
-          </svg>
+              {/* Легенда-подписи коридоров */}
+              <text x={64} y={130} className="fill-[#B42318]" fontSize="10.5" fontWeight="600">
+                {m.rail}
+              </text>
+              <text x={222} y={128} className="fill-[#8a6a05]" fontSize="10.5" fontWeight="600">
+                {m.truck}
+              </text>
+              <text x={182} y={450} className="fill-[#1C6B43]" fontSize="10.5" fontWeight="600">
+                {m.uz}
+              </text>
+            </svg>
+          </div>
+
+          {/* Средний коридор — один абзац */}
+          <div className="mt-4 bg-paper-deep/50 border border-line rounded-jolda p-4">
+            <p className="text-sm font-semibold mb-1.5">{c.corridorView.middleTitle}</p>
+            <p className="text-[13px] text-ink-soft leading-relaxed">
+              Грузы ТМТМ: {mc.freightMt2024} млн т (2024) → {mc.freightMt2025} млн т (2025);
+              контейнеры {mc.teu2024.toLocaleString("ru-RU")} → {mc.teu2025.toLocaleString("ru-RU")} TEU;
+              январь–август 2026 ≈ {mc.teuJanAug2026.toLocaleString("ru-RU")} TEU (+{mc.teuYoyPct}%).
+              Транзит: с ~{mc.transitDaysBefore} суток к {mc.transitDaysNow}. {mc.presidentQuote}{" "}
+              <RawSourceChip sourceId="middle-corridor-stats" />
+            </p>
+          </div>
         </div>
 
-        {/* Средний коридор — один абзац */}
-        <div className="mt-4 bg-paper-deep/50 border border-line rounded-jolda p-4">
-          <p className="text-xs font-semibold mb-1.5">{c.corridorView.middleTitle}</p>
-          <p className="text-xs text-ink-soft leading-relaxed">
-            Грузы ТМТМ: {mc.freightMt2024} млн т (2024) → {mc.freightMt2025} млн т (2025);
-            контейнеры {mc.teu2024.toLocaleString("ru-RU")} → {mc.teu2025.toLocaleString("ru-RU")} TEU;
-            январь–август 2026 ≈ {mc.teuJanAug2026.toLocaleString("ru-RU")} TEU (+{mc.teuYoyPct}%).
-            Транзит: с ~{mc.transitDaysBefore} суток к {mc.transitDaysNow}. {mc.presidentQuote}{" "}
-            <RawSourceChip sourceId="middle-corridor-stats" />
-          </p>
-        </div>
-      </div>
-
-      {/* Посты подробнее */}
-      <div className="min-w-0">
-        <SectionTitle>{c.corridorView.posts}</SectionTitle>
-        <div className="space-y-2.5">
-          {CORRIDORS.posts.map((post) => (
-            <article key={post.id} className="bg-card border border-line rounded-jolda p-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-bold">{post.name}</h3>
-                <span
-                  className={cn(
-                    "text-[10px] font-semibold px-1.5 py-0.5 rounded-sm uppercase tracking-wide",
-                    post.strain === "high" && "bg-risk-soft text-risk",
-                    post.strain === "moderate" && "bg-saffron-soft text-[#8a6a05]",
-                    post.strain === "closed" && "hatched",
-                  )}
-                >
-                  {post.strain === "high"
-                    ? c.weather.strain.high
-                    : post.strain === "moderate"
-                      ? c.weather.strain.moderate
-                      : c.weather.strain.closed}
-                </span>
-              </div>
-              <p className="text-xs mt-1.5 leading-relaxed">{post.summary}</p>
-              {post.queueHoursRange && (
-                <p className="text-xs mt-1.5 tnum font-semibold">
-                  {c.weather.queue}: {post.queueHoursRange[0]}–{post.queueHoursRange[1]} {c.weather.hours}
-                </p>
-              )}
-              {post.spreadUsd && (
-                <p className="text-xs mt-1.5 tnum font-semibold">
-                  {c.weather.terminalSpread}: ${post.spreadUsd[0]}–${post.spreadUsd[1]}
-                </p>
-              )}
-              {post.facts.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {post.facts.map((f, i) => (
-                    <li key={i} className="text-[11px] text-ink-soft flex gap-1.5">
-                      <span aria-hidden>·</span>
-                      {f}
-                    </li>
+        {/* Посты подробнее */}
+        <div className="min-w-0">
+          <h2 className="text-[17px] sm:text-lg font-bold tracking-tight mb-3">
+            {c.corridorView.posts}
+          </h2>
+          <div className="space-y-2.5">
+            {CORRIDORS.posts.map((post) => (
+              <article key={post.id} className="bg-card border border-line rounded-jolda p-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-[15px] font-bold">{post.name}</h3>
+                  <span
+                    className={cn(
+                      "text-[11px] font-semibold px-1.5 py-0.5 rounded-sm uppercase tracking-wide",
+                      post.strain === "high" && "bg-risk-soft text-risk",
+                      post.strain === "moderate" && "bg-saffron-soft text-[#8a6a05]",
+                      post.strain === "closed" && "hatched",
+                    )}
+                  >
+                    {post.strain === "high"
+                      ? c.weather.strain.high
+                      : post.strain === "moderate"
+                        ? c.weather.strain.moderate
+                        : c.weather.strain.closed}
+                  </span>
+                </div>
+                <p className="text-[13px] mt-1.5 leading-relaxed">{post.summary}</p>
+                {post.queueHoursRange && (
+                  <p className="text-[13px] mt-1.5 tnum font-semibold">
+                    {c.weather.queue}: {post.queueHoursRange[0]}–{post.queueHoursRange[1]} {c.weather.hours}
+                  </p>
+                )}
+                {post.spreadUsd && (
+                  <p className="text-[13px] mt-1.5 tnum font-semibold">
+                    {c.weather.terminalSpread}: ${post.spreadUsd[0]}–${post.spreadUsd[1]}
+                  </p>
+                )}
+                {post.facts.length > 0 && (
+                  <ul className="mt-2.5 space-y-1.5">
+                    {post.facts.map((f, i) => (
+                      <li key={i} className="text-[13px] text-ink-soft flex gap-2 leading-snug">
+                        <span aria-hidden>·</span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {post.sourceIds.map((sid) => (
+                    <RawSourceChip key={sid} sourceId={sid} />
                   ))}
-                </ul>
-              )}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {post.sourceIds.map((sid) => (
-                  <RawSourceChip key={sid} sourceId={sid} />
-                ))}
-                <span className="text-[10px] text-ink-soft ml-auto">
-                  достоверность: {post.confidence === "medium" ? c.weather.confidence.medium : c.weather.confidence.model}
-                </span>
-              </div>
-            </article>
-          ))}
+                  <span className="text-xs text-ink-soft ml-auto">
+                    {c.corridorView.confidenceLabel}:{" "}
+                    {post.confidence === "medium"
+                      ? c.weather.confidence.medium
+                      : c.weather.confidence.model}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+          {story && (
+            <p className="mt-3 text-[13px] text-ink-soft leading-snug">
+              {c.corridorView.currentStory}: {story.chip}. {c.corridorView.clickHint}
+            </p>
+          )}
         </div>
-        {story && (
-          <p className="mt-3 text-[11px] text-ink-soft">
-            Текущая история: {story.chip}. Кликните по пути на карте, чтобы переключить расчёт.
-          </p>
-        )}
       </div>
     </div>
   );
@@ -209,13 +217,13 @@ function City({
         x={x}
         y={y - (center ? 16 : 12)}
         textAnchor="middle"
-        fontSize={center ? 13 : small ? 10 : 11}
+        fontSize={center ? 13 : small ? 10.5 : 11}
         fontWeight={center ? 800 : 600}
         fill="#161814"
       >
         {label}
       </text>
-      <text x={x} y={y - (center ? 4 : 2)} textAnchor="middle" fontSize="8.5" fill="#6b675a">
+      <text x={x} y={y - (center ? 4 : 2)} textAnchor="middle" fontSize="9" fill="#6b675a">
         {sub}
       </text>
     </g>
@@ -226,7 +234,7 @@ function Post({ x, y, label }: { x: number; y: number; label: string }) {
   return (
     <g>
       <rect x={x - 4} y={y - 4} width={8} height={8} fill="#E0A106" stroke="#8a6a05" strokeWidth={1} />
-      <text x={x} y={y + 16} textAnchor="middle" fontSize="8.5" fill="#6b675a">
+      <text x={x} y={y + 16} textAnchor="middle" fontSize="9" fill="#6b675a">
         {label}
       </text>
     </g>

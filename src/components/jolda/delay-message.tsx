@@ -76,7 +76,7 @@ export function DelayMessageButton({
       throw new Error();
     } catch {
       setText(template); // шаблон уже честный
-      toast({ title: "Модель недоступна — отправляйте шаблон, он честный" });
+      toast({ title: c.drafts.rewriteFallback });
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export function DelayMessageButton({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      toast({ title: "Скопировано — вставляйте в WhatsApp" });
+      toast({ title: c.drafts.copiedToast });
     } catch {
       /* clipboard недоступен — текст можно выделить руками */
     }
@@ -104,17 +104,14 @@ export function DelayMessageButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-card border-line rounded-jolda max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold">{c.drafts.delayTitle}</DialogTitle>
-            <DialogDescription className="text-xs">
-              Для скоропортящегося груза предупреждение покупателя — до того, как виноград
-              умрёт. Приложение не обещает «всё будет» — оно готовит честные слова.
-            </DialogDescription>
+            <DialogTitle className="text-base font-bold">{c.drafts.delayTitle}</DialogTitle>
+            <DialogDescription className="text-[13px]">{c.drafts.delayHint}</DialogDescription>
           </DialogHeader>
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="bg-background border-input min-h-28 text-[13px] leading-relaxed"
-            aria-label="Текст сообщения об опоздании"
+            aria-label={c.drafts.delayAria}
           />
           <DialogFooter className="gap-2">
             <Button
@@ -123,10 +120,10 @@ export function DelayMessageButton({
               disabled={busy}
               className="border-line bg-transparent hover:bg-accent"
             >
-              <Sparkles className="size-3.5" /> Переписать моделью
+              <Sparkles className="size-4" /> {c.drafts.rewrite}
             </Button>
             <Button onClick={copy} className="bg-ink text-paper hover:bg-ink/90">
-              Скопировать
+              {c.common.copy}
             </Button>
           </DialogFooter>
         </DialogContent>

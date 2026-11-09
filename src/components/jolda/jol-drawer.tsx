@@ -167,18 +167,18 @@ export function JolDrawer() {
 
   return (
     <>
-      {/* Кнопка вызова — со словом, не голая буква */}
+      {/* Кнопка вызова — со словом, не голая буква; не наезжает на подвал */}
       <button
         type="button"
         onClick={() => toggleJol(true)}
         aria-label={c.jol.title}
         className={cn(
-          "fixed bottom-20 right-4 sm:bottom-24 z-40 h-12 px-5 rounded-full bg-ink text-paper shadow-lg",
+          "fixed bottom-safe right-4 z-40 h-12 px-5 rounded-full bg-ink text-paper shadow-lg",
           "flex items-center justify-center gap-2 hover:bg-ink/90 transition-transform hover:scale-105",
           open && "hidden",
         )}
       >
-        <span className="wordmark text-sm">ЖОЛ</span>
+        <span className="wordmark text-sm">{c.jol.name.toUpperCase()}</span>
         <span className="size-1.5 rounded-full bg-saffron" aria-hidden />
       </button>
 
@@ -187,13 +187,11 @@ export function JolDrawer() {
           side="right"
           className="w-full sm:max-w-md bg-paper border-line p-0 flex flex-col"
         >
-          <SheetHeader className="border-b border-line px-4 py-3">
-            <SheetTitle className="text-sm font-bold flex items-center gap-2">
-              <span className="wordmark text-base">Ж</span> {c.jol.title}
+          <SheetHeader className="border-b border-line px-4 py-3.5">
+            <SheetTitle className="text-base font-bold flex items-center gap-2">
+              <span className="wordmark text-lg">{c.jol.name}</span> {c.jol.title}
             </SheetTitle>
-            <p className="text-[11px] text-ink-soft text-left">
-              Отвечает по расчёту на экране. Своих цифр у Жола нет.
-            </p>
+            <p className="text-[13px] text-ink-soft text-left">{c.jol.subtitle}</p>
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto jolda-scroll px-4 py-3 space-y-2.5">
@@ -226,7 +224,7 @@ export function JolDrawer() {
                   key={i}
                   type="button"
                   onClick={() => ask(s)}
-                  className="text-[11px] px-2.5 py-1 rounded-full border border-line hover:bg-accent text-left"
+                  className="text-xs px-2.5 py-1.5 rounded-full border border-line hover:bg-accent text-left"
                 >
                   {s}
                 </button>

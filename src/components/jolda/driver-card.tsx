@@ -63,28 +63,28 @@ export function DriverCard({
   };
 
   return (
-    <section aria-label={c.driver.title} className="mb-4">
+    <section aria-label={c.driver.title} className="mb-6">
       <SectionTitle>{c.driver.title}</SectionTitle>
-      <div className="bg-card border border-line rounded-jolda p-4">
-        <p className="text-xs text-ink-soft leading-relaxed mb-3">
+      <div className="bg-card border border-line rounded-jolda p-4 sm:p-5">
+        <p className="text-[13px] text-ink-soft leading-relaxed mb-3.5">
           {c.driver.lead}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => setOpen(true)}
-            className="h-10 bg-ink text-paper hover:bg-ink/90 text-xs font-semibold"
+            className="h-11 bg-ink text-paper hover:bg-ink/90 text-[13px] font-semibold"
           >
             <Truck className="size-4" /> {c.driver.open} · {handoff.postName}
           </Button>
           <Button
             variant="outline"
             onClick={toWhatsApp}
-            className="h-10 border-line bg-transparent hover:bg-accent text-xs"
+            className="h-11 border-line bg-transparent hover:bg-accent text-[13px]"
           >
             {c.driver.whatsapp}
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-ink-soft tnum">
+        <p className="mt-2.5 text-[13px] text-ink-soft tnum">
           {c.driver.docs}: {handoff.docCount}
           {handoff.queueHours
             ? ` · ${c.driver.queue} ${handoff.queueHours[0]}–${handoff.queueHours[1]} ${c.driver.hours}`
@@ -95,12 +95,12 @@ export function DriverCard({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-card border-line rounded-jolda max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Truck className="size-4" /> {c.driver.dialogTitle}
             </DialogTitle>
-            <DialogDescription className="text-[11px]">{c.driver.dialogHint}</DialogDescription>
+            <DialogDescription className="text-[13px]">{c.driver.dialogHint}</DialogDescription>
           </DialogHeader>
-          <pre className="text-[12px] leading-relaxed whitespace-pre-wrap font-sans max-h-72 overflow-y-auto jolda-scroll">
+          <pre className="text-[13px] leading-relaxed whitespace-pre-wrap font-sans max-h-72 overflow-y-auto jolda-scroll">
             {handoff.textRu}
           </pre>
           <DialogFooter>

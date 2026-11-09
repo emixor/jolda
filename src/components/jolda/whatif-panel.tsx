@@ -15,6 +15,7 @@ import { SectionTitle } from "./bits";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /** Максимальная цена за штуку (в валюте товара), при которой победитель ещё ПРОДАЁТСЯ. */
 export function findBreakevenUnitPrice(
@@ -83,24 +84,33 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
   const currentTerminal = whatIf.railTerminalUsd ?? terminalDefault;
   const currentQueue = whatIf.queueHoursHigh ?? postDefaultHigh;
 
+  const editedCount = Object.values(whatIf).filter((v) => v != null).length;
+
   return (
-    <section aria-label={c.whatIf.title} className="mb-4">
+    <section aria-label={c.whatIf.title} className="mb-6">
       <SectionTitle
         right={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-[11px] text-ink-soft hover:text-ink"
-            onClick={resetWhatIf}
-          >
-            <RotateCcw className="size-3" /> {c.whatIf.reset}
-          </Button>
+          <div className="flex items-center gap-2">
+            {editedCount > 0 && (
+              <span className="stamp !text-[10px] !py-0.5" title={c.whatIf.hintNote}>
+                {editedCount}
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 text-[13px] text-ink-soft hover:text-ink"
+              onClick={resetWhatIf}
+            >
+              <RotateCcw className="size-3.5" /> {c.whatIf.reset}
+            </Button>
+          </div>
         }
       >
         {c.whatIf.title}
       </SectionTitle>
 
-      <div className="bg-card border border-line rounded-jolda p-4 space-y-4">
+      <div className="bg-card border border-line rounded-jolda p-4 sm:p-5 space-y-4">
         <SliderRow
           label={`${c.whatIf.exw} (${currencySymbol})`}
           value={shipment.unitPrice ?? 0}
@@ -134,6 +144,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
           max={520}
           step={1}
           format={(v) => v.toFixed(0)}
+          edited={whatIf.usdKzt != null}
           onChange={(v) => setWhatIf({ ...whatIf, usdKzt: v === FX.usdKzt ? null : v })}
         />
         {shipment.origin === "CN" && (
@@ -145,6 +156,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
               max={1.8}
               step={0.05}
               format={(v) => v.toFixed(2)}
+              edited={whatIf.railFreightUsdPerKg != null}
               onChange={(v) => setWhatIf({ ...whatIf, railFreightUsdPerKg: v === railFreightDefault ? null : v })}
             />
             <SliderRow
@@ -154,6 +166,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
               max={260}
               step={5}
               format={(v) => `$${v}`}
+              edited={whatIf.railTerminalUsd != null}
               onChange={(v) => setWhatIf({ ...whatIf, railTerminalUsd: v === terminalDefault ? null : v })}
             />
           </>
@@ -166,6 +179,7 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
             max={96}
             step={6}
             format={(v) => String(v)}
+            edited={whatIf.queueHoursHigh != null}
             onChange={(v) =>
               setWhatIf({ ...whatIf, queueHoursHigh: v === postDefaultHigh ? null : v })
             }
@@ -178,16 +192,17 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
           max={90000}
           step={1000}
           format={(v) => v.toLocaleString("ru-RU")}
+          edited={whatIf.brokerFeeKzt != null}
           onChange={(v) => setWhatIf({ ...whatIf, brokerFeeKzt: v === brokerDefault ? null : v })}
         />
 
         {breakeven != null && (
-          <p className="text-xs font-semibold text-good border-t border-line pt-3">
+          <p className="text-sm font-semibold text-good border-t border-line pt-3.5 leading-snug">
             {c.whatIf.breakeven} {breakeven.toLocaleString("ru-RU")} {currencySymbol}
             <span className="font-normal text-ink-soft">{c.whatIf.breakevenNote}</span>
           </p>
         )}
-        <p className="text-[11px] text-ink-soft border-t border-line pt-2 leading-snug">
+        <p className="text-xs text-ink-soft border-t border-line pt-2.5 leading-snug">
           {c.whatIf.hintNote}
         </p>
       </div>
@@ -203,6 +218,7 @@ function SliderRow({
   step,
   format,
   onChange,
+  edited,
 }: {
   label: string;
   value: number;
@@ -211,12 +227,20 @@ function SliderRow({
   step: number;
   format: (v: number) => string;
   onChange: (v: number) => void;
+  edited?: boolean;
 }) {
   return (
     <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs text-ink-soft">{label}</span>
-        <span className="text-sm font-semibold tnum">{format(value)}</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] text-ink-soft flex items-center gap-1.5">
+          {edited && (
+            <span className="inline-block size-1.5 rounded-full bg-saffron shrink-0" aria-hidden title="изменено" />
+          )}
+          {label}
+        </span>
+        <span className={cn("text-sm font-semibold tnum", edited && "text-saffron")}>
+          {format(value)}
+        </span>
       </div>
       <Slider
         value={[value]}

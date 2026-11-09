@@ -273,7 +273,7 @@ export function PoolView() {
         <div className="min-w-0 max-w-2xl">
           <h1 className="text-2xl font-bold tracking-tight flex flex-wrap items-center gap-2.5">
             {c.poolView.title}
-            <span className="stamp !text-[10px]">{c.poolView.demo}</span>
+            <span className="stamp !text-[11px]">{c.poolView.demo}</span>
           </h1>
           <p className="text-sm text-ink-soft mt-2 leading-relaxed">{c.poolView.lead}</p>
           <p className="mt-2 text-xs leading-relaxed text-ink-soft border-l-2 border-saffron pl-2.5">
@@ -288,7 +288,7 @@ export function PoolView() {
 
         {/* Дата готовности партии — двигает совместимость окон */}
         <div className="shrink-0">
-          <label htmlFor="pool-ready-date" className="text-[11px] uppercase tracking-wide text-ink-soft font-semibold flex items-center gap-1.5">
+          <label htmlFor="pool-ready-date" className="text-xs uppercase tracking-wide text-ink-soft font-semibold flex items-center gap-1.5">
             <Calendar className="size-3.5" />
             {c.poolView.readyDate}
           </label>
@@ -312,7 +312,7 @@ export function PoolView() {
       ) : (
         <section aria-label={c.poolView.title} className="mt-5 grid gap-3">
           {offline && (
-            <p className="text-[11px] text-ink-soft">
+            <p className="text-xs text-ink-soft">
               {c.poolView.offlineNote}
             </p>
           )}
@@ -340,7 +340,7 @@ export function PoolView() {
               <Users className="size-4" />
               {c.poolView.consentTitle} — {joinTarget?.code ?? ""}
             </DialogTitle>
-            <DialogDescription className="text-[11px] leading-relaxed text-left">
+            <DialogDescription className="text-xs leading-relaxed text-left">
               {c.poolView.consentDeclarant}
             </DialogDescription>
           </DialogHeader>
@@ -483,23 +483,23 @@ function PoolCard({
       {/* Шапка пула: код, город, режим, окно + вердикт матча */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex flex-wrap items-center gap-2">
-          <span className="stamp !text-[10px]">{pool.code}</span>
+          <span className="stamp !text-[11px]">{pool.code}</span>
           <span className="text-sm font-bold">{pool.cityRu}</span>
-          <span className="flex items-center gap-1 text-[11px] text-ink-soft">
+          <span className="flex items-center gap-1 text-xs text-ink-soft">
             {isRail ? <Train className="size-3.5" /> : <Truck className="size-3.5" />}
             {isRail ? c.poolView.modeRail : c.poolView.modeTruck}
           </span>
-          <span className="flex items-center gap-1 text-[11px] text-ink-soft tnum">
+          <span className="flex items-center gap-1 text-xs text-ink-soft tnum">
             <Calendar className="size-3" />±{pool.readyWindowDays} {c.poolView.daysShort}
           </span>
         </div>
         {match.compatible ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-good border border-good bg-good-soft rounded-md px-2 py-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-good border border-good bg-good-soft rounded-md px-2 py-1">
             <Check className="size-3.5" />
             {c.poolView.matchOk}
           </span>
         ) : (
-          <span className="inline-flex items-start gap-1.5 text-[11px] text-ink-soft border border-line bg-paper-deep/50 rounded-md px-2 py-1 max-w-[18rem]">
+          <span className="inline-flex items-start gap-1.5 text-xs text-ink-soft border border-line bg-paper-deep/50 rounded-md px-2 py-1 max-w-[18rem]">
             <X className="size-3.5 shrink-0 mt-px text-risk" />
             <span>
               {c.poolView.matchNo}: {match.reasonRu}
@@ -510,7 +510,7 @@ function PoolCard({
 
       {/* Заполнение контейнера */}
       <div className="mt-3">
-        <div className="flex items-baseline justify-between text-[11px] mb-1">
+        <div className="flex items-baseline justify-between text-xs mb-1">
           <span className="text-ink-soft uppercase tracking-wide">{c.poolView.fill}</span>
           <span className="tnum font-semibold">
             {pool.totalCbm.toLocaleString("ru-RU")} {c.poolView.of} {pool.capacityCbm}{" "}
@@ -580,20 +580,20 @@ function PoolCard({
       {/* Соло против пула — демо-переворот */}
       {sv && soloQuote && pooledQuote && (
         <div className="mt-3 border border-line rounded-jolda p-3 bg-paper/60">
-          <p className="text-[11px] uppercase tracking-wide font-semibold text-ink-soft">
+          <p className="text-xs uppercase tracking-wide font-semibold text-ink-soft">
             {c.poolView.soloVsPool}
           </p>
 
           <div className="mt-2 grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] text-ink-soft">
+              <p className="text-xs text-ink-soft">
                 {c.poolView.solo} · {c.poolView.modeRail}
               </p>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="shelf-price text-[clamp(1.7rem,6.5vw,2.6rem)] tnum">
                   {sv.soloShelfKzt.toLocaleString("ru-RU")}
                 </span>
-                <span className="text-[11px] font-semibold text-ink-soft">{perUnit}</span>
+                <span className="text-xs font-semibold text-ink-soft">{perUnit}</span>
               </div>
               <VerdictBadge
                 verdict={soloQuote.verdict}
@@ -602,14 +602,14 @@ function PoolCard({
               />
             </div>
             <div>
-              <p className="text-[11px] text-ink-soft">
+              <p className="text-xs text-ink-soft">
                 {c.poolView.pooled} · {sv.memberCount} {c.poolView.members}
               </p>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="shelf-price text-[clamp(1.7rem,6.5vw,2.6rem)] tnum">
                   {sv.pooledShelfKzt.toLocaleString("ru-RU")}
                 </span>
-                <span className="text-[11px] font-semibold text-ink-soft">{perUnit}</span>
+                <span className="text-xs font-semibold text-ink-soft">{perUnit}</span>
               </div>
               <VerdictBadge
                 verdict={pooledQuote.verdict}
@@ -674,7 +674,7 @@ function PoolCard({
           <Button
             variant="ghost"
             size="sm"
-            className="mt-1.5 h-7 px-2 text-[11px] text-ink-soft hover:text-ink"
+            className="mt-1.5 h-7 px-2 text-xs text-ink-soft hover:text-ink"
             onClick={() => setView("desk")}
           >
             {c.poolView.toDesk}
@@ -685,7 +685,7 @@ function PoolCard({
       {/* Доли пула: метод наибольших остатков, сумма = счёт контейнера */}
       {shares && (
         <div className="mt-3">
-          <p className="text-[11px] uppercase tracking-wide font-semibold text-ink-soft flex items-center gap-1.5">
+          <p className="text-xs uppercase tracking-wide font-semibold text-ink-soft flex items-center gap-1.5">
             <Users className="size-3.5" />
             {c.poolView.allocationTitle}
           </p>
@@ -747,7 +747,7 @@ function PoolCard({
               </tfoot>
             </table>
           </div>
-          <p className="mt-1.5 text-[11px] text-ink-soft flex items-center gap-1.5">
+          <p className="mt-1.5 text-xs text-ink-soft flex items-center gap-1.5">
             <Check className="size-3 text-good" />
             {c.poolView.sumExact}
           </p>
@@ -776,7 +776,7 @@ function PoolCard({
               <Button
                 variant="outline"
                 size="sm"
-                className="ml-auto h-7 text-[11px] border-line bg-transparent hover:bg-accent text-risk"
+                className="ml-auto h-7 text-xs border-line bg-transparent hover:bg-accent text-risk"
                 onClick={() => onLeave(pool)}
                 disabled={busy}
               >
@@ -787,7 +787,7 @@ function PoolCard({
           ) : match.compatible ? (
             <Button
               size="sm"
-              className="ml-auto h-7 text-[11px]"
+              className="ml-auto h-7 text-xs"
               onClick={() => onJoinRequest(pool)}
               disabled={busy}
             >

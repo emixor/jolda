@@ -26,14 +26,14 @@ function StatusTag({ status }: { status: LineStatus }) {
   return (
     <span
       className={cn(
-        "text-[9px] uppercase tracking-wide px-1 py-px rounded-sm border align-middle",
+        "text-[10px] uppercase tracking-wide px-1 py-px rounded-sm border align-middle",
         status === "rule"
           ? "border-ink/40 text-ink"
           : status === "model"
             ? "border-dashed border-ink-soft/60 text-ink-soft"
             : "border-line text-ink-soft",
       )}
-      title={status === "rule" ? "ставка из нормативного источника" : status === "model" ? "допущение модели, редактируется" : "введено пользователем"}
+      title={c.waterfall.statusTooltips[status]}
     >
       {c.waterfall[STATUS_KEY[status]]}
     </span>
@@ -123,10 +123,10 @@ export function Waterfall({ quote }: { quote: RouteQuote }) {
   const lines = quote.waterfall;
 
   return (
-    <div className="text-[13px]">
-      <div className="flex justify-between text-[11px] text-ink-soft mb-1.5 uppercase tracking-wide">
+    <div className="text-sm">
+      <div className="flex justify-between text-xs text-ink-soft mb-2 uppercase tracking-wide font-semibold">
         <span>{c.waterfall.title}</span>
-        <span>{c.waterfall.sumCheck}</span>
+        <span className="normal-case tracking-normal">{c.waterfall.sumCheck}</span>
       </div>
 
       <ul className="divide-y divide-line">
@@ -142,17 +142,17 @@ export function Waterfall({ quote }: { quote: RouteQuote }) {
 
       {/* Ложь старой таблицы */}
       {quote.vatGhostKzt > 0 && (
-        <div className="mt-2 flex items-baseline justify-between gap-3 text-xs bg-saffron-soft/70 border border-saffron/50 rounded-jolda px-3 py-2">
+        <div className="mt-2.5 flex items-baseline justify-between gap-3 text-[13px] bg-saffron-soft/70 border border-saffron/50 rounded-jolda px-3 py-2">
           <span className="font-medium">⚠ {c.waterfall.ghost}</span>
           <span className="font-bold tnum">+<Kzt value={quote.vatGhostKzt} /></span>
         </div>
       )}
 
       {/* Итог и полка */}
-      <div className="mt-3 pt-3 border-t-2 border-ink space-y-1.5">
+      <div className="mt-3 pt-3 border-t-2 border-ink space-y-2">
         <Row label={c.waterfall.total} value={quote.totalKzt} strong />
         <Row
-          label={`${c.waterfall.shelf} (${quote.units} ед.)`}
+          label={`${c.waterfall.shelf} (${quote.units} ${c.common.units.pieces})`}
           value={quote.shelfCostPerUnit}
           strong
           accent

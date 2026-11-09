@@ -3,6 +3,7 @@
  * Вскрытие: выбираете обещание, вставляете счёт экспедитора (или берёте
  * DEMO-файл), жмёте «разобрать». Разница детерминирована. Призраки — красным.
  * Абзац можно переписать моделью — цифры движка показываются рядом всегда.
+ * Эстетика — аудиторский отчёт: важное видно, страница не сплошь красная.
  */
 import * as React from "react";
 import {
@@ -11,12 +12,12 @@ import {
   INVOICES,
   formatKzt,
   getStory,
-  getPost,
 } from "@/engine";
 import type { AutopsyResult, PromiseRecord } from "@/engine/types";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { SectionTitle, Kzt } from "./bits";
+import { PageTitle, Kzt } from "./bits";
+import { LedgerStrip } from "./ledger-strip";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,8 +55,8 @@ export function AutopsyView() {
     const parsed = parseInvoice(invoiceText);
     if (parsed.lines.length === 0) {
       toast({
-        title: "Строк не найдено",
-        description: "Формат: «Метка ……. сумма ₸», по строке на платёж. Вес: «Вес по накладной: 191 кг».",
+        title: c.autopsyView.noLines,
+        description: c.autopsyView.noLinesHint,
         variant: "destructive",
       });
       return;
@@ -64,10 +65,10 @@ export function AutopsyView() {
     setResult(r);
     setModelText(null);
     toast({
-      title: r.flags.length === 0 ? c.autopsyView.clean : `Флагов: ${r.flags.length}`,
+      title: r.flags.length === 0 ? c.autopsyView.clean : `${c.autopsyView.flagsToast}: ${r.flags.length}`,
       description:
         r.flags.length === 0
-          ? "Счёт сходится с обещанием."
+          ? c.autopsyView.cleanToast
           : r.flags.map((f) => f.code).join(", "),
       variant: r.flags.length === 0 ? "default" : "destructive",
     });
@@ -111,7 +112,7 @@ export function AutopsyView() {
     } catch {
       // Тихо: шаблон уже правильный, модель — украшение.
       setModelText(null);
-      toast({ title: "Модель недоступна — абзац шаблонный, цифры те же" });
+      toast({ title: c.autopsyView.modelOffline });
     } finally {
       setBusy(false);
     }
@@ -120,7 +121,7 @@ export function AutopsyView() {
   if (promises.length === 0) {
     return (
       <div className="max-w-xl">
-        <SectionTitle>{c.autopsyView.title}</SectionTitle>
+        <PageTitle kicker={c.autopsyView.kicker}>{c.autopsyView.title}</PageTitle>
         <p className="text-sm text-ink-soft bg-card border border-dashed border-line rounded-jolda p-4">
           {c.autopsyView.noPromise}
         </p>
@@ -129,201 +130,204 @@ export function AutopsyView() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      {/* Слева: выбор обещания + счёт */}
-      <div className="min-w-0">
-        <SectionTitle>{c.autopsyView.title}</SectionTitle>
-        <div className="bg-card border border-line rounded-jolda p-4 space-y-3">
-          <div className="grid gap-1.5">
-            <Label className="text-xs text-ink-soft">{c.autopsyView.selectPromise}</Label>
-            <Select value={selectedId} onValueChange={setSelectedId}>
-              <SelectTrigger className="bg-background border-input h-9 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-card border-line max-h-64 jolda-scroll">
-                {promises.map((p) => (
-                  <SelectItem key={p.publicId} value={p.publicId}>
-                    {p.publicId} · {getStory(p.shipment.storyId ?? "")?.chip ?? p.catalogRow.nameRu} ·{" "}
-                    {formatKzt(p.shelfCostPerUnit)}/{p.unitLabelRu}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+    <div>
+      <PageTitle kicker={c.autopsyView.kicker} lead={c.autopsyView.lead}>
+        {c.autopsyView.title}
+      </PageTitle>
+      <LedgerStrip promises={promises} />
 
-          <div className="grid gap-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="invoice-text" className="text-xs text-ink-soft">
-                {c.autopsyView.invoiceLabel}
-              </Label>
-              <span className="stamp">DEMO-файл</span>
-            </div>
-            <Textarea
-              id="invoice-text"
-              value={invoiceText}
-              onChange={(e) => setInvoiceText(e.target.value)}
-              className="bg-background border-input min-h-56 text-[12px] tnum leading-relaxed font-mono"
-            />
-            <div className="flex flex-wrap gap-1.5">
-              {INVOICES.invoices.map((inv) => (
-                <Button
-                  key={inv.id}
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-[11px] border-line bg-transparent hover:bg-accent"
-                  onClick={() => setInvoiceText(inv.text)}
-                >
-                  {inv.id === "clean-freight-113" ? "чистый счёт" : "счёт с призраками"}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <Button
-            onClick={run}
-            className="w-full h-10 bg-ink text-paper hover:bg-ink/90 text-sm font-semibold"
-          >
-            <FileSearch className="size-4" /> {c.autopsyView.run}
-          </Button>
-        </div>
-      </div>
-
-      {/* Справа: результат */}
-      <div className="min-w-0">
-        {result ? (
-          <div className="space-y-3 rise-in">
-            {/* Итоговая сумма подвинули */}
-            <div
-              className={cn(
-                "rounded-jolda p-4 border",
-                result.netShiftedKzt > 0
-                  ? "bg-risk-soft border-risk"
-                  : "bg-good-soft border-good",
-              )}
-            >
-              <p className="text-xs text-ink-soft">
-                {result.promise.publicId} · {result.promise.fingerprint}
-              </p>
-              {result.netShiftedKzt > 0 ? (
-                <p className="mt-1 text-lg font-bold tnum text-risk">
-                  {c.autopsyView.netShift} {formatKzt(result.netShiftedKzt)}
-                </p>
-              ) : (
-                <p className="mt-1 text-lg font-bold text-good">{c.autopsyView.clean}</p>
-              )}
-              {Math.abs(result.dutyGapKzt) > 100 && (
-                <p className="mt-1 text-xs text-risk font-medium tnum">
-                  {c.autopsyView.dutyGap}: {formatKzt(Math.abs(result.dutyGapKzt))}
-                </p>
-              )}
-            </div>
-
-            {/* Флаги */}
-            {result.flags.length > 0 && (
-              <ul className="space-y-1.5">
-                {result.flags.map((f, i) => (
-                  <li
-                    key={i}
-                    className={cn(
-                      "text-xs rounded-jolda px-3 py-2 leading-snug",
-                      f.code === "PHANTOM_LINE"
-                        ? "phantom-row"
-                        : f.code === "TOTAL_NOT_SUM_OF_LINES" || f.code === "DUTY_RECOMPUTE_MISMATCH" || f.code === "VAT_RECOMPUTE_MISMATCH"
-                          ? "bg-risk-soft text-risk border border-risk/50 rounded-jolda"
-                          : "bg-saffron-soft border border-saffron/60",
-                    )}
-                  >
-                    <span className="font-semibold flex items-center gap-1.5">
-                      {f.code === "PHANTOM_LINE" ? (
-                        <>
-                          <Ghost className="size-3.5" /> {c.autopsyView.phantom}
-                        </>
-                      ) : (
-                        <>
-                          <TriangleAlert className="size-3.5" /> {f.code}
-                        </>
-                      )}
-                    </span>
-                    <span className="block mt-0.5">{f.textRu}</span>
-                    {f.suggestedCauseRu && (
-                      <span className="block mt-1 text-[11px] text-ink-soft">
-                        {c.autopsyView.cause}: {f.suggestedCauseRu}.
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {/* Таблица обещали/пришло/разница */}
-            <div className="bg-card border border-line rounded-jolda overflow-hidden">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-line text-ink-soft">
-                    <th className="text-left font-medium px-3 py-2">строка</th>
-                    <th className="text-right font-medium px-2 py-2">{c.autopsyView.promised}</th>
-                    <th className="text-right font-medium px-2 py-2">{c.autopsyView.came}</th>
-                    <th className="text-right font-medium px-3 py-2">{c.autopsyView.diff}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {result.table.map((row, i) => (
-                    <tr key={i} className={row.phantom ? "phantom-row" : undefined}>
-                      <td className="px-3 py-2 font-medium max-w-40 truncate">{row.labelRu}</td>
-                      <td className="px-2 py-2 text-right tnum text-ink-soft">
-                        {row.promisedKzt != null ? formatKzt(row.promisedKzt) : "—"}
-                      </td>
-                      <td className="px-2 py-2 text-right tnum font-semibold">
-                        {row.cameKzt != null ? formatKzt(row.cameKzt) : "—"}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-3 py-2 text-right tnum font-semibold",
-                          (row.diffKzt ?? 0) > 0 && "text-risk",
-                        )}
-                      >
-                        {row.diffKzt != null
-                          ? row.diffKzt > 0
-                            ? `+${formatKzt(row.diffKzt)}`
-                            : formatKzt(row.diffKzt)
-                          : "—"}
-                      </td>
-                    </tr>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Слева: выбор обещания + счёт */}
+        <div className="min-w-0">
+          <div className="bg-card border border-line rounded-jolda p-4 sm:p-5 space-y-3.5">
+            <div className="grid gap-1.5">
+              <Label className="text-[13px] text-ink-soft">{c.autopsyView.selectPromise}</Label>
+              <Select value={selectedId} onValueChange={setSelectedId}>
+                <SelectTrigger className="bg-background border-input h-10 text-[13px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-card border-line max-h-64 jolda-scroll">
+                  {promises.map((p) => (
+                    <SelectItem key={p.publicId} value={p.publicId}>
+                      {p.publicId} · {getStory(p.shipment.storyId ?? "")?.chip ?? p.catalogRow.nameRu} ·{" "}
+                      {formatKzt(p.shelfCostPerUnit)}/{p.unitLabelRu}
+                    </SelectItem>
                   ))}
-                </tbody>
-              </table>
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Абзац + модель */}
-            <div className="bg-card border border-line rounded-jolda p-3">
-              <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[11px] uppercase tracking-wide text-ink-soft font-semibold">
-                  {c.autopsyView.explain}
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-[11px] border-line bg-transparent hover:bg-accent"
-                  onClick={explainWithModel}
-                  disabled={busy}
-                >
-                  <Sparkles className="size-3" /> Переписать моделью
-                </Button>
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="invoice-text" className="text-[13px] text-ink-soft">
+                  {c.autopsyView.invoiceLabel}
+                </Label>
+                <span className="stamp !text-[10px]">{c.autopsyView.demoFile}</span>
               </div>
-              <p className="text-xs leading-relaxed">
-                {modelText ?? result.paragraphRu}
-              </p>
-              <p className="text-[10px] text-ink-soft mt-2">
-                Цифры — всегда из движка, переписана только формулировка.
-              </p>
+              <Textarea
+                id="invoice-text"
+                value={invoiceText}
+                onChange={(e) => setInvoiceText(e.target.value)}
+                className="bg-background border-input min-h-56 text-[13px] tnum leading-relaxed font-mono"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {INVOICES.invoices.map((inv) => (
+                  <Button
+                    key={inv.id}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-line bg-transparent hover:bg-accent"
+                    onClick={() => setInvoiceText(inv.text)}
+                  >
+                    {inv.id === "clean-freight-113" ? c.autopsyView.invoiceClean : c.autopsyView.invoicePhantom}
+                  </Button>
+                ))}
+              </div>
             </div>
+
+            <Button
+              onClick={run}
+              className="w-full h-11 bg-ink text-paper hover:bg-ink/90 text-sm font-semibold"
+            >
+              <FileSearch className="size-4" /> {c.autopsyView.run}
+            </Button>
           </div>
-        ) : (
-          <div className="bg-card border border-dashed border-line rounded-jolda p-4 text-sm text-ink-soft">
-            Вставьте счёт слева и нажмите «{c.autopsyView.run}». Разница считается программой, не мнением:
-            призраки, перевес, несходящийся итог и пошлина по перерасчёту.
-          </div>
-        )}
+        </div>
+
+        {/* Справа: результат */}
+        <div className="min-w-0">
+          {result ? (
+            <div className="space-y-3 rise-in">
+              {/* Итоговая сумма подвинули */}
+              <div
+                className={cn(
+                  "rounded-jolda p-4 border",
+                  result.netShiftedKzt > 0
+                    ? "bg-risk-soft border-risk"
+                    : "bg-good-soft border-good",
+                )}
+              >
+                <p className="text-xs text-ink-soft tnum">
+                  {result.promise.publicId} · {result.promise.fingerprint}
+                </p>
+                {result.netShiftedKzt > 0 ? (
+                  <p className="mt-1 text-lg font-bold tnum text-risk">
+                    {c.autopsyView.netShift} {formatKzt(result.netShiftedKzt)}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-lg font-bold text-good">{c.autopsyView.clean}</p>
+                )}
+                {Math.abs(result.dutyGapKzt) > 100 && (
+                  <p className="mt-1 text-[13px] text-risk font-medium tnum">
+                    {c.autopsyView.dutyGap}: {formatKzt(Math.abs(result.dutyGapKzt))}
+                  </p>
+                )}
+              </div>
+
+              {/* Флаги */}
+              {result.flags.length > 0 && (
+                <ul className="space-y-2">
+                  {result.flags.map((f, i) => (
+                    <li
+                      key={i}
+                      className={cn(
+                        "text-[13px] rounded-jolda px-3.5 py-2.5 leading-snug",
+                        f.code === "PHANTOM_LINE"
+                          ? "phantom-row"
+                          : f.code === "TOTAL_NOT_SUM_OF_LINES" || f.code === "DUTY_RECOMPUTE_MISMATCH" || f.code === "VAT_RECOMPUTE_MISMATCH"
+                            ? "bg-risk-soft text-risk border border-risk/50 rounded-jolda"
+                            : "bg-saffron-soft border border-saffron/60",
+                      )}
+                    >
+                      <span className="font-semibold flex items-center gap-1.5">
+                        {f.code === "PHANTOM_LINE" ? (
+                          <>
+                            <Ghost className="size-4" /> {c.autopsyView.phantom}
+                          </>
+                        ) : (
+                          <>
+                            <TriangleAlert className="size-4" /> {f.code}
+                          </>
+                        )}
+                      </span>
+                      <span className="block mt-1">{f.textRu}</span>
+                      {f.suggestedCauseRu && (
+                        <span className="block mt-1 text-xs text-ink-soft">
+                          {c.autopsyView.cause}: {f.suggestedCauseRu}.
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Таблица обещали/пришло/разница */}
+              <div className="bg-card border border-line rounded-jolda overflow-hidden">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line text-ink-soft">
+                      <th className="text-left font-medium px-3 py-2.5">{c.autopsyView.rowCol}</th>
+                      <th className="text-right font-medium px-2 py-2.5">{c.autopsyView.promised}</th>
+                      <th className="text-right font-medium px-2 py-2.5">{c.autopsyView.came}</th>
+                      <th className="text-right font-medium px-3 py-2.5">{c.autopsyView.diff}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {result.table.map((row, i) => (
+                      <tr key={i} className={row.phantom ? "phantom-row" : undefined}>
+                        <td className="px-3 py-2.5 font-medium max-w-40 truncate">{row.labelRu}</td>
+                        <td className="px-2 py-2.5 text-right tnum text-ink-soft">
+                          {row.promisedKzt != null ? formatKzt(row.promisedKzt) : "—"}
+                        </td>
+                        <td className="px-2 py-2.5 text-right tnum font-semibold">
+                          {row.cameKzt != null ? formatKzt(row.cameKzt) : "—"}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-3 py-2.5 text-right tnum font-semibold",
+                            (row.diffKzt ?? 0) > 0 && "text-risk",
+                          )}
+                        >
+                          {row.diffKzt != null
+                            ? row.diffKzt > 0
+                              ? `+${formatKzt(row.diffKzt)}`
+                              : formatKzt(row.diffKzt)
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Абзац + модель */}
+              <div className="bg-card border border-line rounded-jolda p-3.5">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="kicker">{c.autopsyView.explain}</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-line bg-transparent hover:bg-accent"
+                    onClick={explainWithModel}
+                    disabled={busy}
+                  >
+                    <Sparkles className="size-3.5" /> {busy ? c.common.loading : c.autopsyView.rewrite}
+                  </Button>
+                </div>
+                <p className="text-[13px] leading-relaxed">
+                  {modelText ?? result.paragraphRu}
+                </p>
+                <p className="text-xs text-ink-soft mt-2">
+                  {c.autopsyView.engineNote}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-card border border-dashed border-line rounded-jolda p-4 sm:p-5 text-sm text-ink-soft leading-relaxed">
+              {c.autopsyView.emptyHint.replace("{run}", c.autopsyView.run)}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

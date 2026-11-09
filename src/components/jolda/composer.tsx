@@ -4,6 +4,11 @@
  * извлекатель и которые она может поправить. Кнопка «Посчитать полку»
  * всегда прогоняет извлекатель по тексту (как обещает сценарий демо),
  * считает полку с текущими «что-если» и ведёт к результату. Работает офлайн.
+ *
+ * Группы: Партия → Коммерческие условия → Происхождение и страховка →
+ * (сворачиваемые) допущения. Сетка полей — контейнерными запросами:
+ * колонка Стола узкая, вьюпорт здесь врёт.
+ * Честность: источник полей всегда виден — фикстура / извлекатель / модель.
  */
 import * as React from "react";
 import {
@@ -41,10 +46,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, Sparkles, PenLine } from "lucide-react";
+import { ChevronDown, Sparkles, PenLine, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { Calculator } from "lucide-react";
 
 const CURRENCIES: CurrencyCode[] = ["CNY", "USD", "EUR", "UZS", "KZT"];
 const INCOTERMS: Array<{ id: Incoterm; gloss: string }> = [
@@ -164,26 +168,26 @@ export function Composer() {
   const isUz = shipment.origin === "UZ";
 
   return (
-    <section aria-label={c.composer.title}>
+    <section aria-label={c.composer.title} className="mb-6">
       <SectionTitle
         right={
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-[11px] border-line bg-transparent hover:bg-accent"
+              className="h-9 text-[13px] border-line bg-transparent hover:bg-accent"
               onClick={parseLocally}
             >
-              <PenLine className="size-3" /> {c.composer.readLocally}
+              <PenLine className="size-3.5" /> {c.composer.readLocally}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-[11px] border-line bg-transparent hover:bg-accent"
+              className="h-9 text-[13px] border-line bg-transparent hover:bg-accent"
               onClick={parseWithModel}
               disabled={busy}
             >
-              <Sparkles className="size-3" /> {c.composer.readByModel}
+              <Sparkles className="size-3.5" /> {c.composer.readByModel}
             </Button>
           </div>
         }
@@ -191,16 +195,16 @@ export function Composer() {
         {c.composer.title}
       </SectionTitle>
 
-      <div className="bg-card border border-line rounded-jolda p-4">
+      <div id="supplier-msg" className="bg-card border border-line rounded-jolda p-4 sm:p-5 scroll-mt-24">
         {/* Истории */}
-        <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label={c.composer.storiesLabel}>
+        <div className="flex flex-wrap gap-1.5 mb-4" role="group" aria-label={c.composer.storiesLabel}>
           {STORIES.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => switchStory(s.id)}
               className={cn(
-                "px-3 h-8 rounded-full text-xs font-medium border transition-colors",
+                "px-3.5 h-9 rounded-full text-[13px] font-medium border transition-colors",
                 storyId === s.id
                   ? "bg-ink text-paper border-ink"
                   : "bg-transparent border-line hover:bg-accent",
@@ -213,180 +217,200 @@ export function Composer() {
         </div>
 
         {/* Сообщение */}
-        <div className="grid gap-1.5 mb-3">
-          <Label htmlFor="supplier-msg" className="sr-only">
+        <div className="grid gap-1.5 mb-4">
+          <Label htmlFor="supplier-msg-text" className="sr-only">
             {c.composer.title}
           </Label>
           <Textarea
-            id="supplier-msg"
+            id="supplier-msg-text"
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
-            className="bg-background border-input min-h-24 text-[13px] leading-relaxed"
+            className="bg-background border-input min-h-24 text-sm leading-relaxed"
             placeholder={c.composer.hint}
           />
-          <p className="text-[11px] text-ink-soft">{c.composer.hint}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-xs text-ink-soft leading-snug min-w-0">{c.composer.hint}</p>
+            <p className="text-xs text-ink-soft shrink-0">
+              {c.composer.sourceLine}{" "}
+              <span className="font-semibold text-ink">
+                {extractSource === "model"
+                  ? c.composer.sourceModel
+                  : extractSource === "local"
+                    ? c.composer.sourceLocal
+                    : c.composer.sourceFixture}
+              </span>
+            </p>
+          </div>
         </div>
 
-        {/* Поля */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-3">
-          <Field label={c.composer.fields.origin}>
-            <Segmented
-              options={[
-                { id: "CN", label: c.composer.fields.originCN },
-                { id: "UZ", label: c.composer.fields.originUZ },
-              ]}
-              value={shipment.origin}
-              onChange={(v) => patchShipment({ origin: v as Origin })}
-            />
-          </Field>
-
-          <Field label={c.composer.fields.pieces}>
-            <NumberInput
-              value={shipment.pieces}
-              onChange={(v) => patchShipment({ pieces: v })}
-              min={1}
-            />
-          </Field>
-
-          <Field label={c.composer.fields.kg}>
-            <NumberInput
-              value={shipment.chargeableKg}
-              onChange={(v) => patchShipment({ chargeableKg: v })}
-              min={1}
-              step={0.5}
-            />
-          </Field>
-
-          <Field label={c.composer.fields.volume}>
-            <NumberInput
-              value={shipment.volumeM3 ?? 0}
-              onChange={(v) => patchShipment({ volumeM3: v > 0 ? v : null })}
-              min={0}
-              step={0.1}
-            />
-          </Field>
-
-          <Field label={`${c.composer.fields.value} · ${c.composer.fields.currency}`}>
-            <div className="flex gap-1.5">
-              <NumberInput
-                value={shipment.goodsValue}
-                onChange={(v) => patchShipment({ goodsValue: v, unitPrice: undefined })}
-                min={0}
-                className="flex-1"
+        <div className="@container">
+          {/* Партия */}
+          <p className="kicker mb-2.5">{c.composer.groups.batch}</p>
+          <div className="grid grid-cols-2 @min-[420px]:grid-cols-4 gap-x-3 gap-y-3 mb-4">
+            <Field label={c.composer.fields.origin}>
+              <Segmented
+                options={[
+                  { id: "CN", label: c.composer.fields.originCN },
+                  { id: "UZ", label: c.composer.fields.originUZ },
+                ]}
+                value={shipment.origin}
+                onChange={(v) => patchShipment({ origin: v as Origin })}
               />
+            </Field>
+            <Field label={c.composer.fields.pieces}>
+              <NumberInput
+                value={shipment.pieces}
+                onChange={(v) => patchShipment({ pieces: v })}
+                min={1}
+              />
+            </Field>
+            <Field label={c.composer.fields.kg}>
+              <NumberInput
+                value={shipment.chargeableKg}
+                onChange={(v) => patchShipment({ chargeableKg: v })}
+                min={1}
+                step={0.5}
+              />
+            </Field>
+            <Field label={c.composer.fields.volume}>
+              <NumberInput
+                value={shipment.volumeM3 ?? 0}
+                onChange={(v) => patchShipment({ volumeM3: v > 0 ? v : null })}
+                min={0}
+                step={0.1}
+              />
+            </Field>
+          </div>
+
+          {/* Коммерческие условия */}
+          <p className="kicker mb-2.5">{c.composer.groups.commercial}</p>
+          <div className="grid grid-cols-2 @min-[420px]:grid-cols-4 gap-x-3 gap-y-3 mb-4">
+            <Field label={`${c.composer.fields.value} · ${c.composer.fields.currency}`}>
+              <div className="flex gap-1.5">
+                <NumberInput
+                  value={shipment.goodsValue}
+                  onChange={(v) => patchShipment({ goodsValue: v, unitPrice: undefined })}
+                  min={0}
+                  className="flex-1 min-w-0"
+                />
+                <Select
+                  value={shipment.currency}
+                  onValueChange={(v) => patchShipment({ currency: v as CurrencyCode })}
+                >
+                  <SelectTrigger
+                    className="w-[4.5rem] bg-background border-input h-10 text-xs shrink-0"
+                    aria-label={c.composer.fields.currency}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-card border-line">
+                    {CURRENCIES.map((cur) => (
+                      <SelectItem key={cur} value={cur}>
+                        {cur}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </Field>
+
+            <Field label={c.composer.fields.incoterm}>
               <Select
-                value={shipment.currency}
-                onValueChange={(v) => patchShipment({ currency: v as CurrencyCode })}
+                value={shipment.incoterm}
+                onValueChange={(v) => patchShipment({ incoterm: v as Incoterm })}
               >
-                <SelectTrigger className="w-20 bg-background border-input h-9 text-xs">
+                <SelectTrigger className="w-full bg-background border-input h-10 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-card border-line">
-                  {CURRENCIES.map((cur) => (
-                    <SelectItem key={cur} value={cur}>
-                      {cur}
+                  {INCOTERMS.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.id} — {t.gloss}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+            </Field>
+
+            {isUz ? (
+              <Field label={c.composer.fields.post}>
+                <PostSelect
+                  value={(shipment.uzPostId ?? "konysbayeva") as PostId}
+                  onChange={(v) => patchShipment({ uzPostId: v })}
+                />
+              </Field>
+            ) : (
+              <Field label={c.composer.fields.margin}>
+                <NumberInput
+                  value={shipment.targetMarginPct}
+                  onChange={(v) => patchShipment({ targetMarginPct: v })}
+                  min={0}
+                  max={200}
+                  suffix="%"
+                />
+              </Field>
+            )}
+
+            <Field label={c.composer.fields.ceiling} hint={c.composer.fields.ceilingHint}>
+              <NumberInput
+                value={shipment.bazaarCeiling ?? 0}
+                onChange={(v) => patchShipment({ bazaarCeiling: v > 0 ? v : null })}
+                min={0}
+              />
+            </Field>
+
+            {isUz && (
+              <Field label={c.composer.fields.margin}>
+                <NumberInput
+                  value={shipment.targetMarginPct}
+                  onChange={(v) => patchShipment({ targetMarginPct: v })}
+                  min={0}
+                  max={200}
+                  suffix="%"
+                />
+              </Field>
+            )}
+          </div>
+
+          {/* Происхождение и страховка */}
+          <p className="kicker mb-2.5">{c.composer.groups.docs}</p>
+          <div className="border-t border-line pt-3">
+            <CertStateControl />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3">
+              <ToggleRow
+                label={c.composer.fields.insurance}
+                state={shipment.insuranceOn ? "on" : "off"}
+                checked={shipment.insuranceOn}
+                onCheckedChange={(v) => patchShipment({ insuranceOn: v })}
+              />
             </div>
-          </Field>
-
-          <Field label={`${c.composer.fields.incoterm}`}>
-            <Select
-              value={shipment.incoterm}
-              onValueChange={(v) => patchShipment({ incoterm: v as Incoterm })}
-            >
-              <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-card border-line">
-                {INCOTERMS.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.id} — {t.gloss}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          {isUz ? (
-            <Field label={c.composer.fields.post}>
-              <PostSelect
-                value={(shipment.uzPostId ?? "konysbayeva") as PostId}
-                onChange={(v) => patchShipment({ uzPostId: v })}
-              />
-            </Field>
-          ) : (
-            <Field label={c.composer.fields.margin}>
-              <NumberInput
-                value={shipment.targetMarginPct}
-                onChange={(v) => patchShipment({ targetMarginPct: v })}
-                min={0}
-                max={200}
-                suffix="%"
-              />
-            </Field>
-          )}
-
-          <Field label={c.composer.fields.ceiling} hint={c.composer.fields.ceilingHint}>
-            <NumberInput
-              value={shipment.bazaarCeiling ?? 0}
-              onChange={(v) => patchShipment({ bazaarCeiling: v > 0 ? v : null })}
-              min={0}
-            />
-          </Field>
-
-          {isUz && (
-            <Field label={c.composer.fields.margin}>
-              <NumberInput
-                value={shipment.targetMarginPct}
-                onChange={(v) => patchShipment({ targetMarginPct: v })}
-                min={0}
-                max={200}
-                suffix="%"
-              />
-            </Field>
-          )}
-        </div>
-
-        {/* Сертификат происхождения: состояние доказательства, не «поверил» */}
-        <div className="mt-3 pt-3 border-t border-line">
-          <CertStateControl />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-2.5">
-            <ToggleRow
-              label={c.composer.fields.insurance}
-              state={shipment.insuranceOn ? "on" : "off"}
-              checked={shipment.insuranceOn}
-              onCheckedChange={(v) => patchShipment({ insuranceOn: v })}
-            />
           </div>
         </div>
 
         {/* Главная кнопка */}
         <Button
           onClick={computeShelf}
-          className="mt-3 w-full h-11 bg-ink text-paper hover:bg-ink/90 text-sm font-semibold"
+          className="mt-4 w-full h-12 bg-ink text-paper hover:bg-ink/90 text-[15px] font-semibold"
         >
           <Calculator className="size-4" /> {c.composer.calculate}
         </Button>
 
         {/* Предупреждение инкотерма */}
         {shipment.incoterm === "DAP" && (
-          <p className="mt-3 text-xs text-risk border-l-2 border-risk pl-2.5">
+          <p className="mt-3 text-[13px] text-risk border-l-2 border-risk pl-2.5 leading-snug">
             {c.composer.dapWarning}
           </p>
         )}
         {shipment.incoterm === "EXW" && (
-          <p className="mt-3 text-xs text-ink-soft border-l-2 border-ink-soft pl-2.5">
+          <p className="mt-3 text-[13px] text-ink-soft border-l-2 border-ink-soft pl-2.5 leading-snug">
             {c.composer.exwWarning}
           </p>
         )}
 
         {/* Дополнительно: каталог и последняя миля */}
         <Collapsible className="mt-3">
-          <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
-            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+          <CollapsibleTrigger className="group flex items-center gap-1.5 text-[13px] text-ink-soft hover:text-ink">
+            <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
             {c.composer.advanced}
             {selectedRow ? ` · ${selectedRow.nameRu} · ${selectedRow.tnved}` : ""}
           </CollapsibleTrigger>
@@ -397,7 +421,7 @@ export function Composer() {
                   value={shipment.catalogRowId}
                   onValueChange={(v) => patchShipment({ catalogRowId: v })}
                 >
-                  <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
+                  <SelectTrigger className="w-full bg-background border-input h-10 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-card border-line max-h-72 jolda-scroll">
@@ -415,18 +439,17 @@ export function Composer() {
                   onChange={(v) => patchShipment({ lastMileOverrideUsd: v })}
                   min={0}
                   step={5}
+                  suffix=" $"
                 />
               </Field>
             </div>
             {selectedRow?.classificationProvisional && (
-              <p className="mt-2 text-[11px] text-saffron leading-snug border-l-2 border-saffron pl-2.5">
+              <p className="mt-2 text-xs text-saffron leading-snug border-l-2 border-saffron pl-2.5">
                 ⚠ {c.fork.provisional}: {selectedRow.classificationNote}
               </p>
             )}
             {story && (
-              <p className="mt-2 text-[11px] text-ink-soft">
-                Урок истории: {story.teaching}
-              </p>
+              <p className="mt-2 text-xs text-ink-soft">Урок истории: {story.teaching}</p>
             )}
           </CollapsibleContent>
         </Collapsible>
@@ -436,17 +459,17 @@ export function Composer() {
       <AlertDialog open={pendingStory != null} onOpenChange={(o) => !o && setPendingStory(null)}>
         <AlertDialogContent className="bg-card border-line rounded-jolda max-w-sm">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm font-bold">{c.composer.switchConfirmTitle}</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs leading-relaxed">
+            <AlertDialogTitle className="text-base font-bold">{c.composer.switchConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">
               {c.composer.switchConfirmBody}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel className="h-9 text-xs border-line bg-transparent">
+            <AlertDialogCancel className="h-10 text-[13px] border-line bg-transparent">
               {c.composer.switchConfirmNo}
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-9 text-xs bg-ink text-paper hover:bg-ink/90"
+              className="h-10 text-[13px] bg-ink text-paper hover:bg-ink/90"
               onClick={() => {
                 if (pendingStory) {
                   loadStory(pendingStory);
@@ -477,15 +500,19 @@ function CertStateControl() {
   ];
   return (
     <div className="grid gap-1.5">
-      <span className="text-[11px] text-ink-soft leading-tight">{c.composer.fields.originCert}</span>
-      <div className="flex border border-input rounded-md overflow-hidden h-9 bg-background max-w-xl" role="group" aria-label={c.composer.fields.originCert}>
+      <span className="text-[13px] text-ink-soft leading-tight">{c.composer.fields.originCert}</span>
+      <div
+        className="flex border border-input rounded-md overflow-hidden h-10 bg-background max-w-xl"
+        role="group"
+        aria-label={c.composer.fields.originCert}
+      >
         {options.map((o) => (
           <button
             key={o.id}
             type="button"
             onClick={() => patchShipment({ originCertState: o.id })}
             className={cn(
-              "flex-1 text-[11px] font-medium transition-colors px-2 leading-tight",
+              "flex-1 text-xs font-medium transition-colors px-2 leading-tight",
               shipment.originCertState === o.id ? "bg-ink text-paper" : "hover:bg-accent text-ink-soft",
             )}
             aria-pressed={shipment.originCertState === o.id}
@@ -494,7 +521,7 @@ function CertStateControl() {
           </button>
         ))}
       </div>
-      <p className={cn("text-[10px] leading-tight", options.find((o) => o.id === shipment.originCertState)?.tone ?? "text-ink-soft")}>
+      <p className={cn("text-xs leading-tight", options.find((o) => o.id === shipment.originCertState)?.tone ?? "text-ink-soft")}>
         {options.find((o) => o.id === shipment.originCertState)?.hint}
       </p>
     </div>
@@ -518,9 +545,9 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5 min-w-0">
-      <Label className="text-[11px] text-ink-soft leading-tight">{label}</Label>
+      <Label className="text-[13px] text-ink-soft leading-tight">{label}</Label>
       {children}
-      {hint && <span className="text-[10px] text-ink-soft/80 leading-tight">{hint}</span>}
+      {hint && <span className="text-xs text-ink-soft leading-tight">{hint}</span>}
     </div>
   );
 }
@@ -559,10 +586,10 @@ function NumberInput({
             onChange(v);
           }
         }}
-        className="bg-background border-input h-9 text-sm tnum pr-8"
+        className="bg-background border-input h-10 text-sm tnum pr-9"
       />
       {suffix && (
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-soft">
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-soft pointer-events-none">
           {suffix}
         </span>
       )}
@@ -580,14 +607,14 @@ function Segmented({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="flex border border-input rounded-md overflow-hidden h-9 bg-background">
+    <div className="flex border border-input rounded-md overflow-hidden h-10 bg-background">
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
           onClick={() => onChange(o.id)}
           className={cn(
-            "flex-1 text-xs font-medium transition-colors",
+            "flex-1 text-[13px] font-medium transition-colors",
             value === o.id ? "bg-ink text-paper" : "hover:bg-accent",
           )}
           aria-pressed={value === o.id}
@@ -613,19 +640,14 @@ function ToggleRow({
   onCheckedChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer select-none">
+    <label className="flex items-center gap-2.5 cursor-pointer select-none min-h-9">
       <Switch checked={checked} onCheckedChange={onCheckedChange} className="data-[state=checked]:bg-good" />
-      <span className="text-xs">
-        {label}
-        {hint && (
-          <>
-            {" — "}
-            <span className={state === "on" ? "text-good font-medium" : "text-risk font-medium"}>
-              {hint}
-            </span>
-          </>
-        )}
-      </span>
+      <span className="text-sm">{label}</span>
+      {hint && (
+        <span className={state === "on" ? "text-good font-medium text-sm" : "text-risk font-medium text-sm"}>
+          {hint}
+        </span>
+      )}
     </label>
   );
 }
@@ -639,7 +661,7 @@ function PostSelect({
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as PostId)}>
-      <SelectTrigger className="w-full bg-background border-input h-9 text-xs">
+      <SelectTrigger className="w-full bg-background border-input h-10 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="bg-card border-line">

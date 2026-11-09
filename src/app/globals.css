@@ -5,6 +5,10 @@
   JOLDA — бумага и чернила. Ярмарка — дневной свет, тёмной темы нет.
   Палитра (и только она): бумага #F3EFE4, чернила #161814, шафран #E0A106
   (печать, не заливка), риск #B42318, хорошее #1C6B43, линия #E4DCCB.
+
+  Типографика (масштаб продукта, не виджета):
+  — заголовок экрана 24–28px, секция 17–18px, тело 14–15px,
+  — метаданные 12–13px, техническая сноска ≥11px.
 */
 
 @theme inline {
@@ -54,6 +58,7 @@
   --good: #1c6b43;
   --good-soft: #ddeee4;
   --line: #e4dccb;
+  --header-h: 3.5rem;
 
   --background: #f3efe4;
   --foreground: #161814;
@@ -82,15 +87,41 @@
   }
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-paper text-ink antialiased;
     font-family: var(--font-golos), system-ui, sans-serif;
     font-feature-settings: "tnum" 1;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+  /* Якоря не прячут под липкой шапкой */
+  [id] {
+    scroll-margin-top: calc(var(--header-h) + 1rem);
+  }
+  /* Клавиатура видит фокус всегда — мышь не мешает */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
   ::selection {
     background: var(--saffron);
     color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -113,6 +144,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Кикер — маленькая рубрика над секцией/карточкой */
+.kicker {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
 /* Шафрановая печать — как штамп на накладной */
 .stamp {
   display: inline-flex;
@@ -122,9 +163,9 @@
   color: #8a6a05;
   background: transparent;
   border-radius: 4px;
-  padding: 0.1rem 0.5rem;
+  padding: 0.14rem 0.55rem;
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -150,7 +191,7 @@
 
 /* Тихая полоска источника */
 .source-chip {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   color: var(--ink-soft);
   border-bottom: 1px dotted var(--ink-soft);
   cursor: help;
@@ -175,9 +216,9 @@
 
 /* Формулы водопада */
 .formula {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: var(--ink-soft);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 /* Вердикты — слова, не точки */
@@ -186,7 +227,7 @@
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.06em;
-  padding: 0.2rem 0.6rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 4px;
   border-width: 1.5px;
   display: inline-block;
@@ -253,6 +294,14 @@
   color: var(--ink-soft);
   border-left: 2px dotted var(--ink-soft);
   padding-left: 0.75rem;
+}
+
+/* Уважение к «шторкам» телефона: подвал и кнопки не под на cutout */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+.bottom-safe {
+  bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
 }
 
 /* ============================================================
