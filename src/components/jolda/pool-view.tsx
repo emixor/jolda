@@ -475,7 +475,7 @@ function PoolCard({
   return (
     <article
       className={cn(
-        "bg-card border rounded-jolda p-4 rise-in",
+        "bg-card border rounded-jolda p-4 rise-in min-w-0",
         match.compatible ? "border-line" : "border-line/70",
       )}
       aria-label={`${pool.code} — ${pool.cityRu}`}

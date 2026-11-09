@@ -157,7 +157,8 @@ export function AppShell() {
 
       {/* Липкий подвал */}
       <footer className="mt-auto border-t border-line bg-paper pb-safe">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 pt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {/* pr-[7.5rem]: контент подвала не заезжает под плавающую кнопку Жола */}
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 pt-3 pr-[7.5rem] sm:pr-[8rem] flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <p className="text-xs text-ink-soft">{c.footer.rights}</p>
           <p className="text-xs text-ink-soft tnum ml-auto">
             {c.footer.asOf} {ASSUMPTIONS.asOfLabel}

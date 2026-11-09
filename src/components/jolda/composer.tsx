@@ -171,7 +171,7 @@ export function Composer() {
     <section aria-label={c.composer.title} className="mb-6">
       <SectionTitle
         right={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
               variant="outline"
               size="sm"
@@ -247,7 +247,7 @@ export function Composer() {
           {/* Партия */}
           <p className="kicker mb-2.5">{c.composer.groups.batch}</p>
           <div className="grid grid-cols-2 @min-[420px]:grid-cols-4 gap-x-3 gap-y-3 mb-4">
-            <Field label={c.composer.fields.origin}>
+            <Field label={c.composer.fields.origin} className="col-span-2 @min-[420px]:col-span-2">
               <Segmented
                 options={[
                   { id: "CN", label: c.composer.fields.originCN },
@@ -282,9 +282,10 @@ export function Composer() {
             </Field>
           </div>
 
-          {/* Коммерческие условия */}
+          {/* Коммерческие условия: 2 колонки — «стоимость + валюта» в одну клетку
+              не влезает в четыре, число сжималось до 28px */}
           <p className="kicker mb-2.5">{c.composer.groups.commercial}</p>
-          <div className="grid grid-cols-2 @min-[420px]:grid-cols-4 gap-x-3 gap-y-3 mb-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 mb-4">
             <Field label={`${c.composer.fields.value} · ${c.composer.fields.currency}`}>
               <div className="flex gap-1.5">
                 <NumberInput
@@ -537,14 +538,16 @@ function defaultLastMile(s: Shipment): number {
 function Field({
   label,
   hint,
+  className,
   children,
 }: {
   label: string;
   hint?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5 min-w-0">
+    <div className={cn("flex flex-col gap-1.5 min-w-0", className)}>
       <Label className="text-[13px] text-ink-soft leading-tight">{label}</Label>
       {children}
       {hint && <span className="text-xs text-ink-soft leading-tight">{hint}</span>}
