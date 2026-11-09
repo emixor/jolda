@@ -9,7 +9,8 @@ import type {
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+// Тост живёт 4,5 секунды — не 17 минут: перекрытый тост блокировал клики по FAB.
+const TOAST_REMOVE_DELAY = 4500
 
 type ToasterToast = ToastProps & {
   id: string

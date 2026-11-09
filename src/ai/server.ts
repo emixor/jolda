@@ -2,6 +2,9 @@
  * Серверный мост к модели. Изолирован от движка: движок ничего не знает
  * об ИИ, ИИ не может изменить ставки. При любой ошибке — тихий null,
  * UI падает на шаблоны. Жюри не должно видеть «API key missing».
+ *
+ * Таймаут — настоящий: Promise.race обрывает ОЖИДАНИЕ, таймер снимается
+ * в finally. SDK не висит вечно — «Секунду…» не застревает на экране.
  */
 import ZAI from "z-ai-web-dev-sdk";
 
@@ -15,20 +18,26 @@ export async function chat(
   opts?: { timeoutMs?: number },
 ): Promise<string | null> {
   const timeoutMs = opts?.timeoutMs ?? 20_000;
-  try {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  const request = (async () => {
     const zai = await ZAI.create();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const completion = await zai.chat.completions.create({
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
       thinking: { type: "disabled" },
     });
-    clearTimeout(timer);
     const text = completion.choices?.[0]?.message?.content;
     if (typeof text !== "string" || text.trim().length === 0) return null;
     return text.trim();
+  })();
+  try {
+    return await Promise.race([request, timeout]);
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

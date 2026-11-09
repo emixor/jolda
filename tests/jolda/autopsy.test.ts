@@ -109,3 +109,114 @@ describe("autopsy: a clean invoice flags nothing", () => {
     expect(result.paragraphRu).toContain("сошёлся");
   });
 });
+
+describe("autopsy: honest invoices on OTHER stories must not be falsely flagged", () => {
+  test("DAP ceramics: duty/VAT recompute follows the DAP rule — no false mismatch", () => {
+    const story = getStory("ceramics")!;
+    const shipment = storyToShipment(story);
+    const landed = computeLanded(shipment);
+    // Честный счёт: ровно те же цифры, что посчитал движок для DAP
+    const p = buildPromise({ shipment, landed, routeId: "cn-rail" });
+    const invoice = [
+      "СЧЁТ № DAP-1",
+      "Вес по накладной: 400 кг",
+      `Пошлина ............................. ${p.dutyKzt} ₸`,
+      `НДС 16% ............................. ${p.vatKzt} ₸`,
+      `Брокер .............................. ${p.brokerKzt} ₸`,
+      `Последняя миля ...................... ${p.lastMileKzt} ₸`,
+      `ИТОГО ............................... ${p.dutyKzt + p.vatKzt + p.brokerKzt + p.lastMileKzt} ₸`,
+    ].join("\n");
+    const r = runAutopsy(p, invoice);
+    expect(r.flags.filter((f) => f.code.includes("RECOMPUTE"))).toEqual([]);
+    expect(r.netShiftedKzt).toBe(0);
+  });
+
+  test("EXW + insurance: insurance is in the recompute base — no false VAT mismatch", () => {
+    const story = getStory("hoodies")!;
+    const shipment = { ...storyToShipment(story), insuranceOn: true };
+    const landed = computeLanded(shipment);
+    const truck = landed.quotes.find((q) => q.routeId === "cn-truck")!;
+    const p = buildPromise({ shipment, landed, routeId: "cn-truck" });
+    const invoice = [
+      "СЧЁТ № INS-1",
+      "Вес по накладной: 180 кг",
+      `Фрахт ............................... ${truck.freightKzt} ₸`,
+      `Пошлина ............................. ${p.dutyKzt} ₸`,
+      `НДС 16% ............................. ${p.vatKzt} ₸`,
+      `Брокер .............................. ${p.brokerKzt} ₸`,
+      `ИТОГО ............................... ${truck.freightKzt + p.dutyKzt + p.vatKzt + p.brokerKzt} ₸`,
+    ].join("\n");
+    const r = runAutopsy(p, invoice);
+    expect(r.flags.filter((f) => f.code.includes("RECOMPUTE"))).toEqual([]);
+  });
+
+  test("UZ 2000 kg: the >1500 kg freight overage is expected — no false shift", () => {
+    const story = getStory("grapes")!;
+    const shipment = {
+      ...storyToShipment(story),
+      pieces: 2000,
+      chargeableKg: 2000,
+      goodsValue: 18_000_000,
+      uzPostId: "kaplanbek" as const,
+      originCertState: "verified" as const,
+    };
+    const landed = computeLanded(shipment);
+    const p = buildPromise({ shipment, landed, routeId: "uz-truck" });
+    // 180 + 0,08 × 500 = 220 USD — честная плоская ставка с перевесом
+    expect(p.freightKzt).toBe(Math.round(220 * 453));
+    const invoice = [
+      "СЧЁТ № UZ-2000",
+      "Вес по накладной: 2000 кг",
+      `Фрахт Ташкент — Шымкент ............. ${p.freightKzt} ₸`,
+      `Простой на посту .................... ${p.queueIdleKzt} ₸`,
+      `Пошлина ............................. ${p.dutyKzt} ₸`,
+      `НДС 16% ............................. ${p.vatKzt} ₸`,
+      `ИТОГО ............................... ${p.freightKzt + p.queueIdleKzt + p.dutyKzt + p.vatKzt} ₸`,
+    ].join("\n");
+    const r = runAutopsy(p, invoice);
+    expect(r.flags.filter((f) => f.code === "PHANTOM_LINE")).toEqual([]);
+    expect(r.netShiftedKzt).toBe(0);
+  });
+
+  test("«Простой на посту» is a known line, not a phantom — even re-invoiced verbatim", () => {
+    const story = getStory("grapes")!;
+    const shipment = { ...storyToShipment(story), uzPostId: "kaplanbek" as const, originCertState: "verified" as const };
+    const landed = computeLanded(shipment);
+    const p = buildPromise({ shipment, landed, routeId: "uz-truck" });
+    expect(p.queueIdleKzt).toBeGreaterThan(0);
+    const invoice = [
+      "СЧЁТ № UZ-KB",
+      "Вес по накладной: 800 кг",
+      `Простой на посту .................... ${p.queueIdleKzt} ₸`,
+      `ИТОГО ............................... ${p.queueIdleKzt} ₸`,
+    ].join("\n");
+    const r = runAutopsy(p, invoice);
+    expect(r.flags.filter((f) => f.code === "PHANTOM_LINE")).toEqual([]);
+    const row = r.table.find((t) => t.labelRu === "Простой на посту");
+    expect(row).toBeDefined();
+    expect(row!.diffKzt).toBe(0);
+  });
+
+  test("plain-space lines without dot leaders still parse («Терминал 71 500 ₸»)", () => {
+    const parsed = parseInvoice("Терминал 71 500 ₸\nХранение 12 000 ₸");
+    expect(parsed.lines.length).toBe(2);
+    expect(parsed.lines[0].amountKzt).toBe(71_500);
+    expect(parsed.lines[1].amountKzt).toBe(12_000);
+  });
+
+  test("dates in the header are not parsed as amounts (no phantom «2026 ₸»)", () => {
+    const parsed = parseInvoice("СЧЁТ № FF-112 от 04.11.2026\nФрахт ................ 100 000 ₸");
+    expect(parsed.lines.length).toBe(1);
+    expect(parsed.lines[0].amountKzt).toBe(100_000);
+  });
+
+  test("every flag carries a suggested cause for the talk with the forwarder", () => {
+    const promise = promiseForStoryA();
+    const fixture = INVOICES.invoices.find((i) => i.id === "arba-freight-112")!;
+    const r = runAutopsy(promise, fixture.text);
+    expect(r.flags.length).toBeGreaterThan(0);
+    for (const f of r.flags) {
+      expect(f.suggestedCauseRu).toBeTruthy();
+    }
+  });
+});

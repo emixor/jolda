@@ -4,7 +4,6 @@ import {
   forkCandidates,
   prettyPercentContrast,
   getCatalogRow,
-  formatKzt,
   isNumericallyFaithful,
 } from "@/engine";
 import type { Shipment } from "@/engine/types";
@@ -74,6 +73,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, text: null }, { status: 200 });
   }
 }
-
-/** Экспорт для тестов шаблона — не часть API. */
-export const runtimeHint = { formatKzt };

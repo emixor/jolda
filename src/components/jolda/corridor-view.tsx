@@ -22,11 +22,18 @@ export function CorridorView() {
   const c = getCopy(locale);
   const storyId = useJolda((s) => s.storyId);
   const loadStory = useJolda((s) => s.loadStory);
+  const setView = useJolda((s) => s.setView);
   const shipment = useJolda((s) => s.shipment);
 
   const story = getStory(storyId ?? "");
   const activeRoutes = ROUTES.filter((r) => r.origin === shipment.origin).map((r) => r.id);
   const mc = CORRIDORS.middleCorridor;
+
+  /** Клик по пути: загрузить историю И вернуться к расчёту — как обещает подпись. */
+  const goToStory = (id: string) => {
+    loadStory(id);
+    setView("desk");
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -50,7 +57,7 @@ export function CorridorView() {
               strokeWidth={activeRoutes.includes("cn-rail") ? 4 : 2.5}
               strokeDasharray={activeRoutes.includes("cn-rail") ? undefined : "6 5"}
               className="corridor-path cursor-pointer"
-              onClick={() => loadStory("hoodies")}
+              onClick={() => goToStory("hoodies")}
             />
             <path
               d="M170 80 L280 190 L220 300 L170 380"
@@ -59,7 +66,7 @@ export function CorridorView() {
               strokeWidth={activeRoutes.includes("cn-truck") ? 4 : 2.5}
               strokeDasharray={activeRoutes.includes("cn-truck") ? undefined : "6 5"}
               className="corridor-path cursor-pointer"
-              onClick={() => loadStory("hoodies")}
+              onClick={() => goToStory("hoodies")}
             />
             <path
               d="M170 380 L170 490"
@@ -68,7 +75,7 @@ export function CorridorView() {
               strokeWidth={activeRoutes.includes("uz-truck") ? 4 : 2.5}
               strokeDasharray={activeRoutes.includes("uz-truck") ? undefined : "6 5"}
               className="corridor-path cursor-pointer"
-              onClick={() => loadStory("grapes")}
+              onClick={() => goToStory("grapes")}
             />
 
             {/* Города */}

@@ -71,6 +71,19 @@ export function AutopsyView() {
           : r.flags.map((f) => f.code).join(", "),
       variant: r.flags.length === 0 ? "default" : "destructive",
     });
+    // Аудит-трейл на сервер: какие флаги поднялись и на сколько подвинули.
+    fetch("/api/autopsies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        promisePublicId: promise.publicId,
+        flagCodes: r.flags.map((f) => f.code),
+        netShiftedKzt: r.netShiftedKzt,
+        dutyGapKzt: r.dutyGapKzt,
+      }),
+    }).catch(() => {
+      /* тихо: демо живёт без сети */
+    });
   };
 
   const explainWithModel = async () => {
@@ -232,6 +245,11 @@ export function AutopsyView() {
                       )}
                     </span>
                     <span className="block mt-0.5">{f.textRu}</span>
+                    {f.suggestedCauseRu && (
+                      <span className="block mt-1 text-[11px] text-ink-soft">
+                        {c.autopsyView.cause}: {f.suggestedCauseRu}.
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

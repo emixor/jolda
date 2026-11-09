@@ -3,6 +3,9 @@
  * Один стейт JOLDA: партия, история, обещания, префлайт-отметки, локаль.
  * Обещания живут в localStorage (демо-путь без сети) и дублируются на
  * сервер через API, когда он есть. URL синхронизирует историю: ?story=…
+ *
+ * Гидратация: ?story= читается ПОСЛЕ первого рендера (эффект в AppShell),
+ * чтобы SSR и первый кадр клиента совпадали — без красного экрана в dev.
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -15,7 +18,21 @@ export type ViewId = "desk" | "corridor" | "autopsy" | "method" | "archive";
 export interface WhatIf {
   usdKzt: number | null;
   railFreightUsdPerKg: number | null;
+  /** Брокер, ₸ (null = допущение из ASSUMPTIONS). */
+  brokerFeeKzt: number | null;
+  /** Верхняя граница очереди на UZ-посту, ч (null = сводка поста). */
+  queueHoursHigh: number | null;
+  /** Терминал Достыка, USD на партию (null = верх вилки лотереи). */
+  railTerminalUsd: number | null;
 }
+
+const EMPTY_WHAT_IF: WhatIf = {
+  usdKzt: null,
+  railFreightUsdPerKg: null,
+  brokerFeeKzt: null,
+  queueHoursHigh: null,
+  railTerminalUsd: null,
+};
 
 interface JoldaState {
   locale: Locale;
@@ -65,7 +82,7 @@ export const useJolda = create<JoldaState>()(
       storyId: null,
       shipment: STORIES[0] ? storyToShipment(STORIES[0]) : ({} as Shipment),
       messageText: STORIES[0]?.message ?? "",
-      whatIf: { usdKzt: null, railFreightUsdPerKg: null },
+      whatIf: EMPTY_WHAT_IF,
       preflightChecks: {},
       promises: [],
       lastPromisePublicId: null,
@@ -87,14 +104,14 @@ export const useJolda = create<JoldaState>()(
           shipment: storyToShipment(story),
           messageText: story.message,
           expandedRouteId: null,
-          whatIf: { usdKzt: null, railFreightUsdPerKg: null },
+          whatIf: EMPTY_WHAT_IF,
         });
       },
       patchShipment: (patch) =>
         set((s) => ({ shipment: { ...s.shipment, ...patch } })),
       setMessageText: (t) => set({ messageText: t }),
       setWhatIf: (w) => set({ whatIf: w }),
-      resetWhatIf: () => set({ whatIf: { usdKzt: null, railFreightUsdPerKg: null } }),
+      resetWhatIf: () => set({ whatIf: EMPTY_WHAT_IF }),
       setPreflightCheck: (code, state) =>
         set((s) => ({ preflightChecks: { ...s.preflightChecks, [code]: state } })),
       freezePromise: (p) =>
@@ -109,11 +126,11 @@ export const useJolda = create<JoldaState>()(
           lastPromisePublicId: s.lastPromisePublicId === publicId ? null : s.lastPromisePublicId,
         })),
       toggleJol: (open) => set((s) => ({ jolOpen: open ?? !s.jolOpen })),
-      setExpandedRoute: (id) => set((s) => ({ expandedRouteId: id })),
+      setExpandedRoute: (id) => set({ expandedRouteId: id }),
       setUzPost: (post) => set((s) => ({ shipment: { ...s.shipment, uzPostId: post } })),
     }),
     {
-      name: "jolda-v1",
+      name: "jolda-v2",
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         locale: s.locale,
@@ -121,18 +138,7 @@ export const useJolda = create<JoldaState>()(
         preflightChecks: s.preflightChecks,
         lastPromisePublicId: s.lastPromisePublicId,
       }),
-      // При первом заходе загружаем историю из URL (демо-ссылка).
-      onRehydrateStorage: () => (state) => {
-        if (state && typeof window !== "undefined") {
-          const init = initialShipment();
-          const hasPromise = new URLSearchParams(window.location.search).get("promise");
-          if (!hasPromise) {
-            state.storyId = init.storyId;
-            state.shipment = init.shipment;
-            state.messageText = init.messageText;
-          }
-        }
-      },
+      version: 2,
     },
   ),
 );
@@ -142,5 +148,39 @@ export function whatIfOverrides(w: WhatIf) {
   return {
     ...(w.usdKzt != null ? { fx: { usdKzt: w.usdKzt } } : {}),
     ...(w.railFreightUsdPerKg != null ? { railFreightUsdPerKg: w.railFreightUsdPerKg } : {}),
+    ...(w.brokerFeeKzt != null ? { brokerFeeKzt: w.brokerFeeKzt } : {}),
+    ...(w.queueHoursHigh != null ? { queueHoursHighOverride: w.queueHoursHigh } : {}),
+    ...(w.railTerminalUsd != null ? { railTerminalUsd: w.railTerminalUsd } : {}),
   };
 }
+
+/** Есть ли ручные правки относительно фикстуры истории — для «сменить?». */
+export function hasManualEdits(state: {
+  storyId: string | null;
+  shipment: Shipment;
+  messageText: string;
+  whatIf: WhatIf;
+}): boolean {
+  const story = getStory(state.storyId ?? "");
+  if (!story) return true;
+  const base = storyToShipment(story);
+  const s = state.shipment;
+  const differs =
+    s.description !== base.description ||
+    s.origin !== base.origin ||
+    s.catalogRowId !== base.catalogRowId ||
+    s.pieces !== base.pieces ||
+    s.chargeableKg !== base.chargeableKg ||
+    s.goodsValue !== base.goodsValue ||
+    s.currency !== base.currency ||
+    s.incoterm !== base.incoterm ||
+    s.originCertState !== base.originCertState ||
+    s.insuranceOn !== base.insuranceOn ||
+    s.bazaarCeiling !== base.bazaarCeiling ||
+    s.targetMarginPct !== base.targetMarginPct ||
+    (s.uzPostId ?? null) !== (base.uzPostId ?? null);
+  const whatIfTouched = Object.values(state.whatIf).some((v) => v != null);
+  return differs || whatIfTouched || state.messageText !== story.message;
+}
+
+export { initialShipment };

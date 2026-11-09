@@ -84,7 +84,7 @@ export function ArchiveView() {
                   setView("autopsy");
                 }}
               >
-                <FileSearch className="size-3" /> Вскрытие
+                <FileSearch className="size-3" /> {c.archive.open}
               </Button>
               <Button
                 variant="outline"
@@ -92,7 +92,7 @@ export function ArchiveView() {
                 className="h-7 text-[11px] border-line bg-transparent hover:bg-accent text-risk"
                 onClick={() => removePromise(p.publicId)}
               >
-                <Trash2 className="size-3" /> Удалить
+                <Trash2 className="size-3" /> {c.archive.remove}
               </Button>
             </div>
           </li>
@@ -100,8 +100,7 @@ export function ArchiveView() {
       </ul>
       <p className={cn("mt-3 text-[11px] text-ink-soft flex items-center gap-1.5")}>
         <Check className="size-3 text-good" />
-        Обещания неизменяемы: правка создаёт новую версию с новым отпечатком. Это
-        будущий аудит-трейл брокерского продукта.
+        {c.archive.immutableNote}
       </p>
     </div>
   );

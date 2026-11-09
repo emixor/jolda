@@ -1,11 +1,13 @@
 "use client";
 /**
  * Что-если: живые слайдеры против движка. Полка пересчитывается мгновенно.
- * Точка безубыточности: при каком EXT партия начинает продаваться —
- * бинарный поиск по самому движку, не по формуле-копии.
+ * Курс, ж/д фрахт, брокер, очередь на посту и терминал Достыка — все
+ * допущения на виду. Точка безубыточности: при каком EXW партия ещё
+ * продаётся — бинарный поиск по самому движку С ТЕКУЩИМИ «что-если».
  */
 import * as React from "react";
-import { computeLanded, getStory } from "@/engine";
+import { computeLanded } from "@/engine";
+import type { LandedOverrides } from "@/engine/landed";
 import type { Shipment } from "@/engine/types";
 import { useJolda, whatIfOverrides } from "@/lib/store";
 import { getCopy } from "@/copy";
@@ -17,20 +19,22 @@ import { RotateCcw } from "lucide-react";
 /** Максимальная цена за штуку (в валюте товара), при которой победитель ещё ПРОДАЁТСЯ. */
 export function findBreakevenUnitPrice(
   shipment: Shipment,
+  overrides?: LandedOverrides,
 ): number | null {
-  const story = getStory(shipment.storyId ?? "");
-  if (!story) return null;
-  const base = story.fixture;
+  const units = shipment.currency === "UZS" ? shipment.chargeableKg : shipment.pieces;
+  const currentUnit =
+    shipment.unitPrice ?? (units > 0 ? shipment.goodsValue / units : 0);
+  if (units <= 0 || currentUnit <= 0) return null;
   const make = (unitPrice: number): Shipment => ({
     ...shipment,
-    goodsValue: Math.round(unitPrice * (base.currency === "UZS" ? shipment.chargeableKg : shipment.pieces) * 100) / 100,
+    goodsValue: Math.round(unitPrice * units * 100) / 100,
     unitPrice,
   });
 
-  let lo = 1;
-  let hi = Math.max(base.unitPrice ?? 45, 45) * 2;
+  let lo = Math.max(0.01, currentUnit * 0.3);
+  let hi = currentUnit * 2;
   const sells = (s: Shipment) => {
-    const landed = computeLanded(s);
+    const landed = computeLanded(s, overrides);
     const winner = landed.quotes.find((q) => q.isWinner);
     return winner != null && (winner.verdict === "SELLS" || winner.verdict === "TIGHT");
   };
@@ -51,17 +55,22 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
   const setWhatIf = useJolda((s) => s.setWhatIf);
   const resetWhatIf = useJolda((s) => s.resetWhatIf);
   const patchShipment = useJolda((s) => s.patchShipment);
-  const story = getStory(shipment.storyId ?? "");
+  const uzPostId = useJolda((s) => s.shipment.uzPostId);
 
-  const breakeven = React.useMemo(() => findBreakevenUnitPrice(shipment), [shipment]);
+  const overrides = whatIfOverrides(whatIf);
+  const breakeven = React.useMemo(
+    () => findBreakevenUnitPrice(shipment, overrides),
+    [shipment, whatIf],
+  );
   const currencySymbol =
     shipment.currency === "CNY" ? "¥" : shipment.currency === "USD" ? "$" : shipment.currency === "UZS" ? "сум" : "";
 
-  const overrides = whatIfOverrides(whatIf);
-  const currentUsd = overrides.fx?.usdKzt ?? 453;
-  const currentRail = overrides.railFreightUsdPerKg ?? 1.15;
-
-  if (!story) return null;
+  const currentUsd = whatIf.usdKzt ?? 453;
+  const currentRail = whatIf.railFreightUsdPerKg ?? 1.15;
+  const currentBroker = whatIf.brokerFeeKzt ?? 45000;
+  const currentTerminal = whatIf.railTerminalUsd ?? 235;
+  const postDefaultHigh = shipment.origin === "UZ" ? (uzPostId === "kaplanbek" ? 24 : 72) : null;
+  const currentQueue = whatIf.queueHoursHigh ?? postDefaultHigh;
 
   return (
     <section aria-label={c.whatIf.title} className="mb-4">
@@ -83,17 +92,16 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
       <div className="bg-card border border-line rounded-jolda p-4 space-y-4">
         <SliderRow
           label={`${c.whatIf.exw} (${currencySymbol})`}
-          value={shipment.unitPrice ?? story.fixture.unitPrice ?? 0}
-          min={Math.max(1, Math.round((story.fixture.unitPrice ?? 45) * 0.4))}
-          max={Math.round((story.fixture.unitPrice ?? 45) * 1.6)}
+          value={shipment.unitPrice ?? 0}
+          min={Math.max(1, Math.round((shipment.unitPrice ?? 45) * 0.4))}
+          max={Math.round((shipment.unitPrice ?? 45) * 1.6)}
           step={shipment.currency === "UZS" ? 100 : 0.5}
           format={(v) => String(v)}
           onChange={(v) => {
-            const unit = v;
             const units = shipment.currency === "UZS" ? shipment.chargeableKg : shipment.pieces;
             patchShipment({
-              unitPrice: unit,
-              goodsValue: Math.round(unit * units * 100) / 100,
+              unitPrice: v,
+              goodsValue: Math.round(v * units * 100) / 100,
             });
           }}
         />
@@ -118,26 +126,59 @@ export function WhatIfPanel({ shipment }: { shipment: Shipment }) {
           onChange={(v) => setWhatIf({ ...whatIf, usdKzt: v === 453 ? null : v })}
         />
         {shipment.origin === "CN" && (
+          <>
+            <SliderRow
+              label={c.whatIf.freight}
+              value={currentRail}
+              min={0.8}
+              max={1.8}
+              step={0.05}
+              format={(v) => v.toFixed(2)}
+              onChange={(v) => setWhatIf({ ...whatIf, railFreightUsdPerKg: v === 1.15 ? null : v })}
+            />
+            <SliderRow
+              label={c.whatIf.terminal}
+              value={currentTerminal}
+              min={60}
+              max={260}
+              step={5}
+              format={(v) => `$${v}`}
+              onChange={(v) => setWhatIf({ ...whatIf, railTerminalUsd: v === 235 ? null : v })}
+            />
+          </>
+        )}
+        {shipment.origin === "UZ" && currentQueue != null && (
           <SliderRow
-            label={c.whatIf.freight}
-            value={currentRail}
-            min={0.8}
-            max={1.8}
-            step={0.05}
-            format={(v) => v.toFixed(2)}
-            onChange={(v) => setWhatIf({ ...whatIf, railFreightUsdPerKg: v === 1.15 ? null : v })}
+            label={c.whatIf.queue}
+            value={currentQueue}
+            min={6}
+            max={96}
+            step={6}
+            format={(v) => String(v)}
+            onChange={(v) =>
+              setWhatIf({ ...whatIf, queueHoursHigh: v === postDefaultHigh ? null : v })
+            }
           />
         )}
+        <SliderRow
+          label={c.whatIf.broker}
+          value={currentBroker}
+          min={20000}
+          max={90000}
+          step={1000}
+          format={(v) => v.toLocaleString("ru-RU")}
+          onChange={(v) => setWhatIf({ ...whatIf, brokerFeeKzt: v === 45000 ? null : v })}
+        />
 
         {breakeven != null && (
           <p className="text-xs font-semibold text-good border-t border-line pt-3">
             {c.whatIf.breakeven} {breakeven.toLocaleString("ru-RU")} {currencySymbol}
-            <span className="font-normal text-ink-soft">
-              {" "}
-              — дальше полка оживает. Торг за цену имеет смысл ровно до этой черты.
-            </span>
+            <span className="font-normal text-ink-soft">{c.whatIf.breakevenNote}</span>
           </p>
         )}
+        <p className="text-[11px] text-ink-soft border-t border-line pt-2 leading-snug">
+          {c.whatIf.hintNote}
+        </p>
       </div>
     </section>
   );

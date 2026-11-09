@@ -46,6 +46,10 @@ export interface EtaInput {
  * Модель прибытия: базовый транзит (треугольное по [low, high]),
  * + срыв срока (треугольное 0..slip), + очередь в часах, если коридор
  * живёт очередью (UZ). Возвращаем P10/P50/P90 в днях.
+ *
+ * lowDays/highDays — это ТО ЖЕ окно P10–P90 (с очередью и срывом), а не «голый»
+ * базовый транзит. Обещание клиенту, календарь кошелька и карточка маршрута
+ * живут на одном и том же окне — расхождений между ними нет.
  */
 export function monteCarloEta(input: EtaInput): EtaWindow {
   const runs = input.runs ?? 4000;
@@ -65,11 +69,14 @@ export function monteCarloEta(input: EtaInput): EtaWindow {
   samples.sort((a, b) => a - b);
 
   const at = (p: number) => samples[Math.min(runs - 1, Math.max(0, Math.floor(p * runs)))];
+  const p10 = Math.round(at(0.1) * 10) / 10;
+  const p50 = Math.round(at(0.5) * 10) / 10;
+  const p90 = Math.round(at(0.9) * 10) / 10;
   return {
-    p10Days: Math.round(at(0.1) * 10) / 10,
-    p50Days: Math.round(at(0.5) * 10) / 10,
-    p90Days: Math.round(at(0.9) * 10) / 10,
-    lowDays: input.baseLowDays,
-    highDays: input.baseHighDays,
+    p10Days: p10,
+    p50Days: p50,
+    p90Days: p90,
+    lowDays: p10,
+    highDays: p90,
   };
 }

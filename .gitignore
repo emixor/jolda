@@ -52,3 +52,14 @@ prompt
 server.log
 # Skills directory
 /skills/
+# JOLDA: рабочие файлы песочницы — не часть репозитория продукта
+upload/
+tool-results/
+mini-services/
+skills/
+examples/
+download/
+dev.log
+server.log
+db/*.db
+engine-check.tmp.ts

@@ -24,12 +24,28 @@ describe("preflight: story-driven checklists", () => {
     expect(codes).toContain("queue-slot");
   });
 
-  test("grapes WITHOUT cert: origin-cert becomes blocking NO_ORIGIN", () => {
+  test("grapes: promised certificate (fixture) stays blocking — it is not evidence yet", () => {
     const ship = storyToShipment(getStory("grapes")!);
-    const result = computePreflight({ ...ship, originCert: false });
+    const result = computePreflight(ship);
+    const cert = result.items.find((i) => i.code === "origin-cert")!;
+    expect(cert.severity).toBe("blocking");
+    expect(cert.hintRu).toContain("ОБЕЩАН");
+  });
+
+  test("grapes WITHOUT cert: blocking with explicit НЕТ СЕРТИФИКАТА", () => {
+    const ship = storyToShipment(getStory("grapes")!);
+    const result = computePreflight({ ...ship, originCertState: "none" });
     const cert = result.items.find((i) => i.code === "origin-cert")!;
     expect(cert.severity).toBe("blocking");
     expect(cert.hintRu).toContain("НЕТ СЕРТИФИКАТА");
+  });
+
+  test("grapes WITH verified cert: origin-cert becomes info — 0% earned", () => {
+    const ship = storyToShipment(getStory("grapes")!);
+    const result = computePreflight({ ...ship, originCertState: "verified" });
+    const cert = result.items.find((i) => i.code === "origin-cert")!;
+    expect(cert.severity).toBe("info");
+    expect(cert.hintRu).toContain("0%");
   });
 
   test("ceramics (DAP): EAC «могут спросить» + DAP place recorded", () => {

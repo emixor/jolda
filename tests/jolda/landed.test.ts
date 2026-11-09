@@ -172,14 +172,90 @@ describe("landed: container-like lot switches copy", () => {
   });
 });
 
-describe("landed: origin cert toggle recomputes immediately", () => {
-  test("grapes without cert get MFN duty and worse shelf", () => {
+describe("landed: origin cert evidence states recompute immediately", () => {
+  test("promised cert → MFN duty; verified cert → 0 and better shelf", () => {
     const story = getStory("grapes")!;
-    const ship = storyToShipment(story);
-    const withCert = computeLanded(ship).quotes[0];
-    const noCert = computeLanded({ ...ship, originCert: false }).quotes[0];
-    expect(withCert.dutyKzt).toBe(0);
-    expect(noCert.dutyKzt).toBeGreaterThan(0);
-    expect(noCert.shelfCostPerUnit).toBeGreaterThan(withCert.shelfCostPerUnit);
+    const ship = storyToShipment(story); // фикстура: сертификат обещан
+    const promised = computeLanded(ship).quotes[0];
+    const verified = computeLanded({ ...ship, originCertState: "verified" }).quotes[0];
+    expect(promised.dutyKzt).toBeGreaterThan(0); // обещанный ≠ выданный
+    expect(verified.dutyKzt).toBe(0);
+    expect(verified.shelfCostPerUnit).toBeLessThan(promised.shelfCostPerUnit);
+  });
+});
+
+describe("landed: volumetric weight vs customs weight (два разных килограмма)", () => {
+  test("story A (180 kg, 0.9 m³) — паритет: объёмный вес равен факту, числа не меняются", () => {
+    const story = getStory("hoodies")!;
+    const landed = computeLanded(storyToShipment(story));
+    const truck = landed.quotes.find((q) => q.routeId === "cn-truck")!;
+    // 1,7 × 180 кг = 306 USD — фрахт по факту (объёмный 0,9×200 = 180 — паритет)
+    expect(truck.freightKzt).toBe(Math.round(306 * 453));
+    // Пошлина — по фактическому весу, не по объёмному
+    expect(truck.dutyKzt).toBe(Math.round(2.25 * 180 * 495));
+  });
+
+  test("ceramics (400 kg, 2.2 m³) — фрахт по объёмному 440 кг, пошлина по факту 400", () => {
+    const story = getStory("ceramics")!;
+    const landed = computeLanded(storyToShipment(story));
+    const truck = landed.quotes.find((q) => q.routeId === "cn-truck")!;
+    // 1,7 × max(400; 2,2×200=440) = 748 USD × 453 = 338 844
+    expect(truck.freightKzt).toBe(Math.round(748 * 453));
+    // Пошлина 10% от ТС — а не по объёмному килограмму
+    expect(truck.dutyKzt).toBe(Math.round(0.1 * truck.customsValueKzt));
+  });
+});
+
+describe("landed: terminal lottery is honest about the fair share", () => {
+  const story = getStory("hoodies")!;
+  const ship = storyToShipment(story);
+
+  test("default shelf keeps the harsh upper bound; fair (contract) share is shown alongside", () => {
+    const rail = computeLanded(ship).quotes.find((q) => q.routeId === "cn-rail")!;
+    expect(rail.terminalKzt).toBe(Math.round(235 * 453)); // верх лотереи
+    expect(rail.terminalFairKzt).toBe(Math.round(90 * 453)); // договорная доля
+    const line = rail.waterfall.find((l) => l.key === "terminal")!;
+    expect(line.fairKzt).toBe(Math.round(90 * 453));
+    expect(line.rangeMinKzt).toBeDefined();
+    expect(line.rangeMaxKzt).toBeDefined();
+  });
+
+  test("«что если» на терминале меняет победителя: договорная ставка разворачивает итог на ж/д", () => {
+    const flipped = computeLanded(ship, { railTerminalUsd: 90 });
+    const rail = flipped.quotes.find((q) => q.routeId === "cn-rail")!;
+    const winner = flipped.quotes.find((q) => q.isWinner)!;
+    expect(rail.terminalKzt).toBe(Math.round(90 * 453));
+    expect(winner.routeId).toBe("cn-rail");
+    expect(rail.verdict).toBe("TIGHT"); // и полка живая
+  });
+});
+
+describe("landed: guards against nonsense inputs", () => {
+  test("zero units → вердикт НЕ ПРОДАЁТСЯ с честной причиной, а не «0 ₸ помещается»", () => {
+    const story = getStory("hoodies")!;
+    const landed = computeLanded({ ...storyToShipment(story), pieces: 0 });
+    for (const q of landed.quotes) {
+      expect(q.verdict).toBe("NO_SELL");
+      expect(q.verdictReasonRu).toContain("Количество единиц");
+    }
+  });
+
+  test("closed post (Жибек Жолы) never gets a queue: fallback + warning", () => {
+    const story = getStory("grapes")!;
+    const landed = computeLanded({ ...storyToShipment(story), uzPostId: "zhibekzholy" });
+    const q = landed.quotes.find((x) => x.routeId === "uz-truck")!;
+    expect(q.postId).not.toBe("zhibekzholy");
+    expect(q.warnings.find((w) => w.code === "POST_UNAVAILABLE")).toBeDefined();
+  });
+
+  test("queue override changes idle cost, ETA and verdict", () => {
+    const story = getStory("grapes")!;
+    const ship = { ...storyToShipment(story), uzPostId: "kaplanbek" as const };
+    const base = computeLanded(ship).quotes.find((q) => q.routeId === "uz-truck")!;
+    const heavy = computeLanded(ship, { queueHoursHighOverride: 72 }).quotes.find((q) => q.routeId === "uz-truck")!;
+    expect(heavy.queueIdleKzt).toBeGreaterThan(base.queueIdleKzt);
+    expect(heavy.queueHoursHigh).toBe(72);
+    expect(heavy.verdict).toBe("BURN"); // 72 ч > 48: виноград не ждёт
+    expect(heavy.eta.p90Days).toBeGreaterThan(base.eta.p10Days);
   });
 });

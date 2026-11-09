@@ -138,9 +138,12 @@ describe("calendar and capital trap", () => {
 
   test("trap: деньги спят — one investor-grade line", () => {
     const trap = computeTrap(shipment, winner);
-    const expected = Math.round((winner.totalKzt * 18) / 100 / 365 * winner.eta.highDays);
+    // Центр окна P10–P90 — тот же, из чего обещание и календарь
+    const days = Math.round(((winner.eta.p90Days + winner.eta.p10Days) / 2) * 10) / 10;
+    const expected = Math.round((winner.totalKzt * 18) / 100 / 365 * days);
     expect(trap.trappedKzt).toBe(expected);
     expect(trap.formulaRu).toContain("Деньги спят");
+    expect(trap.formulaRu).toContain("P10–P90");
   });
 
   test("DAP pushes supplier payment later (less trap, more risk)", () => {

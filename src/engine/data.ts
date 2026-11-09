@@ -13,6 +13,7 @@ import type {
   FxRates,
   Incoterm,
   Origin,
+  OriginCertState,
   PostId,
   RouteId,
   Shipment,
@@ -44,6 +45,9 @@ export interface Assumptions {
   };
   targetMarginPctDefault: number;
   promiseValidHours: number;
+  /** Объёмный вес фрахта: кг на 1 м³ (модель сборных перевозок). */
+  volumetricKgPerM3: number;
+  volumetricNote: string;
   tariffVersion: string;
 }
 
@@ -69,6 +73,8 @@ export interface RouteDef {
     flatUsd?: number;
     baseUsd?: number;
     usdPerQueueHour?: number;
+    /** Договорная (справедливая) ставка терминала, USD — для честной подписи к вилке. */
+    contractUsd?: number;
     note: string;
   };
   borderPostId?: string;
@@ -106,12 +112,13 @@ export interface StoryFixture {
   catalogRowId: string;
   pieces: number;
   chargeableKg: number;
+  volumeM3?: number | null;
   goodsValue: number;
   currency: CurrencyCode;
   unitPrice?: number;
   incoterm: Incoterm;
   dapPlace?: string;
-  originCert: boolean;
+  originCertState: OriginCertState;
   insuranceOn: boolean;
   bazaarCeiling: number | null;
   targetMarginPct: number;
@@ -131,9 +138,9 @@ export interface Story {
 }
 
 export const ASSUMPTIONS = assumptionsJson as Assumptions;
-export const ROUTES = (routesJson as { routes: RouteDef[] }).routes;
+export const ROUTES = (routesJson as unknown as { routes: RouteDef[] }).routes;
 export const CATALOG = (catalogJson as unknown as { rows: CatalogRow[] }).rows;
-export const STORIES = (storiesJson as { stories: Story[] }).stories;
+export const STORIES = (storiesJson as unknown as { stories: Story[] }).stories;
 export const INVOICES = invoicesJson as {
   note: string;
   invoices: Array<{
@@ -203,12 +210,13 @@ export function storyToShipment(story: Story): Shipment {
     catalogRowId: f.catalogRowId,
     pieces: f.pieces,
     chargeableKg: f.chargeableKg,
+    volumeM3: f.volumeM3 ?? null,
     goodsValue: f.goodsValue,
     currency: f.currency,
     unitPrice: f.unitPrice,
     incoterm: f.incoterm,
     dapPlace: f.dapPlace,
-    originCert: f.originCert,
+    originCertState: f.originCertState,
     insuranceOn: f.insuranceOn,
     bazaarCeiling: f.bazaarCeiling,
     targetMarginPct: f.targetMarginPct,

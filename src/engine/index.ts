@@ -17,3 +17,4 @@ export * from "./calendar";
 export * from "./fork";
 export * from "./sanitize";
 export * from "./montecarlo";
+export * from "./decision";

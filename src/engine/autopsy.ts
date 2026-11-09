@@ -3,8 +3,13 @@
  * Парсер счёта — детерминированный (строки «метка … сумма ₸»).
  * Диф — детерминированный всегда, независимо от того, кто распарсил текст.
  * Модель может переписать абзац — но не цифры (числовая верность проверяется).
+ *
+ * Честность перерасчёта: пошлина/НДС пересчитываются по ТЕМ ЖЕ правилам,
+ * которыми считалась полка — с инкотермом обещания (DAP не добавляет фрахт
+ * в ТС), со страховкой, с перевесом UZ-ставки за 1500 кг. Честный счёт
+ * флагов не получает — иначе «вскрытие» само становится доносчиком.
  */
-import { CATALOG, getRoute } from "./data";
+import { CATALOG } from "./data";
 import { computeDuty } from "./duty";
 import { computeVat } from "./vat";
 import { convertToKzt, roundKzt } from "./money";
@@ -23,6 +28,9 @@ const CATEGORY_PATTERNS: Array<{ category: InvoiceLine["category"]; re: RegExp }
   { category: "duty", re: /пошлин|duty/i },
   { category: "vat", re: /ндс|vat/i },
   { category: "fee", re: /сбор за деклараци|декларационн|таможенн.{0,20}сбор за/i },
+  // Простой/очередь — своя категория: это обещанная строка UZ-маршрута,
+  // а не призрак. До generic-«услуг», чтобы «услуги простоя» не ушли брокеру.
+  { category: "queueIdle", re: /простой|простаивани|очеред|стоянка/i },
   { category: "broker", re: /брокер|таможенн.{0,20}представител|услуг/i },
   { category: "lastMile", re: /последн.{0,4} миля|по городу|доставк.{0,12}склад|внутренняя доставк/i },
   { category: "total", re: /итого|всего|total/i },
@@ -40,6 +48,18 @@ function classify(label: string): InvoiceLine["category"] {
 
 const DOT_LEADERS = /[.\u2026\u00b7·]{2,}\s*|\s{3,}/;
 const AMOUNT_RE = /([\d\s\u00a0\u2009]+)[.,]?(\d{0,2})?\s*(₸|KZT|тенге|тг)?\s*$/i;
+
+/**
+ * Похоже ли на строку счёта с суммой: точки-лидеры, двойной пробел,
+ * маркер валюты или сумма с пробельными разрядами («71 500»).
+ * Дату «04.11.2026» в конце строки это НЕ ловит — там нет ни маркера, ни разрядов.
+ */
+function looksLikeAmountLine(line: string): boolean {
+  if (DOT_LEADERS.test(line) || /\s{2,}/.test(line)) return true;
+  if (/₸|kzt|тенге|тг/i.test(line)) return true;
+  if (/\d[\u00a0\u2009 ]\d{3}\D*$/.test(line)) return true; // 71 500 без ₸
+  return false;
+}
 
 /** Детерминированный парсер формата «Метка ....... 123 456 ₸». */
 export function parseInvoice(text: string): ParsedInvoice {
@@ -60,8 +80,7 @@ export function parseInvoice(text: string): ParsedInvoice {
     }
 
     const amountMatch = line.match(AMOUNT_RE);
-    const hasLabel = DOT_LEADERS.test(line) || /\s{2,}/.test(line);
-    if (!amountMatch || !hasLabel) {
+    if (!amountMatch || !looksLikeAmountLine(line)) {
       if (!title && /сч[её]т|invoice/i.test(line)) title = line;
       continue;
     }
@@ -76,6 +95,8 @@ export function parseInvoice(text: string): ParsedInvoice {
       .replace(DOT_LEADERS, " ")
       .replace(/[.\u2026\u00b7·]+$/, "")
       .trim();
+    // Без буквенной метки это не строка счёта (защита от дат и обрывков).
+    if (!/[a-zа-яё]{2,}/i.test(label)) continue;
 
     const category = classify(label);
     if (category === "total") {
@@ -95,18 +116,11 @@ function recomputeDutyVat(
 ): { dutyKzt: number; vatKzt: number } {
   // Пересчитываем пошлину и НДС на данных САМОГО счёта: вес из накладной
   // плюс товары/фрахт из обещания. Не вычитаем строки из строк.
-  const route = getRoute(promise.routeId);
+  // ТС строим по правилу обещания: DAP не добавляет фрахт в ТС,
+  // страховка входит, как в движке.
   const ship: Shipment = promise.shipment;
   const goodsKzt = convertToKzt(ship.goodsValue, ship.currency, promise.fx);
-  const freightUsd =
-    promise.routeId === "cn-rail"
-      ? Math.max(ship.chargeableKg, route.freight.minChargeableKg ?? 30) *
-        (route.freight.usdPerKg ?? 1.15)
-      : promise.routeId === "cn-truck"
-        ? Math.max((route.freight.usdPerKg ?? 1.7) * ship.chargeableKg, route.freight.minChargeUsd ?? 120)
-        : route.freight.flatUsdUnder1500kg ?? 180;
-  const freightToBorder = roundKzt(freightUsd * route.cvFreightShare * promise.fx.usdKzt);
-  const cv = goodsKzt + freightToBorder;
+  const cv = goodsKzt + promise.freightToBorderKzt + promise.insuranceKzt;
   const kgForDuty = invoiceWeightKg ?? ship.chargeableKg;
 
   // Достаём строку каталога заново: обещание несёт catalogRowId — этого достаточно.
@@ -115,7 +129,7 @@ function recomputeDutyVat(
   const duty = computeDuty(
     catalogRow,
     ship.origin,
-    ship.originCert,
+    ship.originCertState,
     cv,
     kgForDuty,
     promise.fx,
@@ -125,35 +139,36 @@ function recomputeDutyVat(
   return { dutyKzt: duty.dutyKzt, vatKzt: vat.vatKzt };
 }
 
+const CAUSES: Record<string, string> = {
+  PHANTOM_LINE: "услуга вне договора или «доп. сбор», которого не было в обещании",
+  TERMINAL_ABOVE_PROMISED: "терминальная лотерея: перенаправление на дорогой терминал",
+  WEIGHT_ABOVE_PROMISED: "вес в декларации отличается от упаковочного листа — проверьте обе бумаги",
+  DUTY_RECOMPUTE_MISMATCH: "ставка/вес в декларации отличаются от расчётных — риск доплаты",
+  VAT_RECOMPUTE_MISMATCH: "база НДС в счёте отличается от пересчёта — просите расшифровку",
+  TOTAL_NOT_SUM_OF_LINES: "арифметика счёта: итог не сходится со строками",
+};
+
+function flag(
+  code: AutopsyFlag["code"],
+  textRu: string,
+  amountKzt: number,
+  lineLabel?: string,
+): AutopsyFlag {
+  return { code, textRu, amountKzt, lineLabel, suggestedCauseRu: CAUSES[code] };
+}
+
 /** Главная функция вскрытия: обещание + счёт → флаги и «насколько подвинули». */
 export function runAutopsy(promise: PromiseRecord, invoiceText: string): AutopsyResult {
   const invoice = parseInvoice(invoiceText);
   const flags: AutopsyFlag[] = [];
   const ship = promise.shipment;
-  const route = getRoute(promise.routeId);
 
-  // Ожидаемые линии из обещания (то, что мы обещали заплатить).
-  const quoteFreight = promise.totalKzt; // не используется напрямую; линии ниже — по смыслу
-  void quoteFreight;
-  const goodsKzt = convertToKzt(ship.goodsValue, ship.currency, promise.fx);
-  const freightUsd =
-    promise.routeId === "cn-rail"
-      ? Math.max(ship.chargeableKg, route.freight.minChargeableKg ?? 30) * (route.freight.usdPerKg ?? 1.15)
-      : promise.routeId === "cn-truck"
-        ? Math.max((route.freight.usdPerKg ?? 1.7) * ship.chargeableKg, route.freight.minChargeUsd ?? 120)
-        : (route.freight.flatUsdUnder1500kg ?? 180) +
-          ((route.freight.usdPerKgOver1500 ?? 0) * Math.max(0, ship.chargeableKg - 1500));
-  const promisedFreight = roundKzt(freightUsd * promise.fx.usdKzt);
-  const promisedTerminal =
-    promise.routeId === "cn-rail"
-      ? roundKzt((route.terminal.maxUsd ?? 235) * promise.fx.usdKzt)
-      : promise.routeId === "cn-truck"
-        ? roundKzt((route.terminal.flatUsd ?? 70) * promise.fx.usdKzt)
-        : roundKzt(((route.terminal.baseUsd ?? 40) + (promise.queueAssumptionHours ?? 0) * (route.terminal.usdPerQueueHour ?? 8)) * promise.fx.usdKzt);
-
-  const promisedLastMile = roundKzt(
-    (promise.shipment.lastMileOverrideUsd ?? route.lastMileUsd) * promise.fx.usdKzt,
-  );
+  // Ожидаемые линии — из замороженного обещания (включая «что-если»-курс).
+  const promisedFreight = promise.freightKzt;
+  const promisedTerminal = promise.terminalKzt;
+  const promisedLastMile = promise.lastMileKzt;
+  const promisedBroker = promise.brokerKzt;
+  const promisedQueueIdle = promise.queueIdleKzt;
 
   const table: AutopsyResult["table"] = [];
   let netShifted = 0;
@@ -163,12 +178,14 @@ export function runAutopsy(promise: PromiseRecord, invoiceText: string): Autopsy
   // 1. Фантомные линии: категория unknown или нет соответствия в обещании.
   for (const l of invoice.lines) {
     if (l.category === "unknown") {
-      flags.push({
-        code: "PHANTOM_LINE",
-        textRu: `«${l.label}» — такой строки в обещании не было. Призрак.`,
-        amountKzt: l.amountKzt,
-        lineLabel: l.label,
-      });
+      flags.push(
+        flag(
+          "PHANTOM_LINE",
+          `«${l.label}» — такой строки в обещании не было. Призрак.`,
+          l.amountKzt,
+          l.label,
+        ),
+      );
       netShifted += l.amountKzt;
       table.push({ labelRu: l.label, promisedKzt: null, cameKzt: l.amountKzt, diffKzt: null, phantom: true });
     }
@@ -178,12 +195,14 @@ export function runAutopsy(promise: PromiseRecord, invoiceText: string): Autopsy
   const terminalLine = findLine("terminal");
   if (terminalLine && promisedTerminal > 0 && terminalLine.amountKzt > promisedTerminal) {
     const diff = terminalLine.amountKzt - promisedTerminal;
-    flags.push({
-      code: "TERMINAL_ABOVE_PROMISED",
-      textRu: `Терминал: обещали максимум ${promisedTerminal} ₸, пришло ${terminalLine.amountKzt} ₸.`,
-      amountKzt: diff,
-      lineLabel: terminalLine.label,
-    });
+    flags.push(
+      flag(
+        "TERMINAL_ABOVE_PROMISED",
+        `Терминал: обещали максимум ${promisedTerminal} ₸, пришло ${terminalLine.amountKzt} ₸.`,
+        diff,
+        terminalLine.label,
+      ),
+    );
     netShifted += diff;
     table.push({
       labelRu: terminalLine.label,
@@ -197,45 +216,53 @@ export function runAutopsy(promise: PromiseRecord, invoiceText: string): Autopsy
   // 3. Вес выше обещанного больше чем на 3%.
   if (invoice.weightKg != null && invoice.weightKg > ship.chargeableKg * 1.03) {
     const overPct = ((invoice.weightKg / ship.chargeableKg - 1) * 100).toFixed(1);
-    flags.push({
-      code: "WEIGHT_ABOVE_PROMISED",
-      textRu: `Вес по накладной ${invoice.weightKg} кг против обещанных ${ship.chargeableKg} кг — плюс ${overPct.replace(".", ",")}%. Килограмм в этой игре — деньги.`,
-      amountKzt: 0,
-    });
+    flags.push(
+      flag(
+        "WEIGHT_ABOVE_PROMISED",
+        `Вес по накладной ${invoice.weightKg} кг против обещанных ${ship.chargeableKg} кг — плюс ${overPct.replace(".", ",")}%. Килограмм в этой игре — деньги.`,
+        0,
+      ),
+    );
   }
 
   // 4. Пошлина/НДС не сходятся с перерасчётом по данным счёта.
   const { dutyKzt: reDuty, vatKzt: reVat } = recomputeDutyVat(promise, invoice.weightKg);
   const dutyLine = findLine("duty");
   if (dutyLine && Math.abs(dutyLine.amountKzt - reDuty) > 100) {
-    flags.push({
-      code: "DUTY_RECOMPUTE_MISMATCH",
-      textRu: `Пошлина в счёте ${dutyLine.amountKzt} ₸, а перерасчёт по весу из этого же счёта даёт ${reDuty} ₸. Разницу — ${Math.abs(reDuty - dutyLine.amountKzt)} ₸ — доплачиваете вы.`,
-      amountKzt: reDuty - dutyLine.amountKzt,
-    });
+    flags.push(
+      flag(
+        "DUTY_RECOMPUTE_MISMATCH",
+        `Пошлина в счёте ${dutyLine.amountKzt} ₸, а перерасчёт по весу из этого же счёта даёт ${reDuty} ₸. Разницу — ${Math.abs(reDuty - dutyLine.amountKzt)} ₸ — доплачиваете вы.`,
+        reDuty - dutyLine.amountKzt,
+      ),
+    );
   }
   const vatLine = findLine("vat");
   if (vatLine && Math.abs(vatLine.amountKzt - reVat) > 100) {
-    flags.push({
-      code: "VAT_RECOMPUTE_MISMATCH",
-      textRu: `НДС в счёте ${vatLine.amountKzt} ₸, перерасчёт даёт ${reVat} ₸.`,
-      amountKzt: reVat - vatLine.amountKzt,
-    });
+    flags.push(
+      flag(
+        "VAT_RECOMPUTE_MISMATCH",
+        `НДС в счёте ${vatLine.amountKzt} ₸, перерасчёт даёт ${reVat} ₸.`,
+        reVat - vatLine.amountKzt,
+      ),
+    );
   }
   const dutyGapKzt = dutyLine ? reDuty - dutyLine.amountKzt : 0;
 
   // 5. Итог не равен сумме строк — старейший трюк.
   if (invoice.totalLineKzt != null && Math.abs(invoice.totalLineKzt - invoice.linesSumKzt) > 1) {
     const diff = invoice.totalLineKzt - invoice.linesSumKzt;
-    flags.push({
-      code: "TOTAL_NOT_SUM_OF_LINES",
-      textRu: `Итог в счёте ${invoice.totalLineKzt} ₸, сумма строк — ${invoice.linesSumKzt} ₸. Разница ${diff} ₸ сидит не в строках, а в вашем кармане.`,
-      amountKzt: diff,
-    });
+    flags.push(
+      flag(
+        "TOTAL_NOT_SUM_OF_LINES",
+        `Итог в счёте ${invoice.totalLineKzt} ₸, сумма строк — ${invoice.linesSumKzt} ₸. Разница ${diff} ₸ сидит не в строках, а в вашем кармане.`,
+        diff,
+      ),
+    );
     netShifted += diff;
   }
 
-  // Обычные сравнения (фрахт/брокер/миля) — в таблицу без флагов, если чисто.
+  // Обычные сравнения (фрахт/брокер/миля/простой) — в таблицу без флагов, если чисто.
   const pushCompare = (
     labelRu: string,
     promised: number,
@@ -254,8 +281,11 @@ export function runAutopsy(promise: PromiseRecord, invoiceText: string): Autopsy
     }
   };
   pushCompare("Фрахт", promisedFreight, "freight");
-  pushCompare("Брокер", 45000, "broker");
+  pushCompare("Брокер", promisedBroker, "broker");
   pushCompare("Последняя миля", promisedLastMile, "lastMile");
+  if (promisedQueueIdle > 0) {
+    pushCompare("Простой на посту", promisedQueueIdle, "queueIdle");
+  }
 
   const paragraphRu = buildParagraph(promise, flags, netShifted, dutyGapKzt);
 

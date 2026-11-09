@@ -81,6 +81,12 @@ export async function POST(req: NextRequest) {
         { timeoutMs: 12_000 },
       );
       if (!raw) return NextResponse.json({ ok: false, text: null }, { status: 200 });
+      // Числовая верность и здесь: единственные разрешённые числа —
+      // числа из самой даты (например, «17» из «17 ноября») и ноль.
+      const dateNumbers = (newDate.match(/\d+/g) ?? []).map(Number);
+      if (!isNumericallyFaithful(raw, [0, ...dateNumbers, ...dateNumbers.map((n) => n * 10)])) {
+        return NextResponse.json({ ok: false, text: null }, { status: 200 });
+      }
       return NextResponse.json({ ok: true, text: raw });
     }
 

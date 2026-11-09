@@ -1,7 +1,9 @@
 "use client";
 /**
- * Погода коридоров: три поста + терминальная вилка Достыка.
- * Дата видна всегда. Не телеметрия — сводка по открытым сообщениям.
+ * Погода коридоров: три поста + терминальная вилка Достыка + лента отчётов
+ * людей. Дата видна всегда, и у каждой даты — свой смысл (наблюдение
+ * против «режима работы поста»): чип источника показывает, ЧТО это за дата.
+ * Не телеметрия — сводка по открытым сообщениям и слово водителей.
  */
 import * as React from "react";
 import { CORRIDORS, ASSUMPTIONS, formatKzt } from "@/engine";
@@ -21,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { UserRound } from "lucide-react";
 
 const STRAIN_DOT: Record<string, string> = {
   high: "bg-risk",
@@ -29,10 +32,30 @@ const STRAIN_DOT: Record<string, string> = {
   model: "bg-saffron",
 };
 
+interface QueueReport {
+  postId: string;
+  hours: number;
+  reporter: string;
+  note?: string | null;
+  observedAt: string;
+}
+
 export function WeatherStrip() {
   const locale = useJolda((s) => s.locale);
   const c = getCopy(locale);
   const [reportOpen, setReportOpen] = React.useState(false);
+  const [reports, setReports] = React.useState<QueueReport[]>([]);
+
+  const loadReports = React.useCallback(() => {
+    fetch("/api/reports")
+      .then((r) => (r.ok ? r.json() : { reports: [] }))
+      .then((d) => setReports(d.reports ?? []))
+      .catch(() => setReports([]));
+  }, []);
+
+  React.useEffect(() => {
+    loadReports();
+  }, [loadReports]);
 
   const konysbayeva = CORRIDORS.posts.find((p) => p.id === "konysbayeva")!;
   const kaplanbek = CORRIDORS.posts.find((p) => p.id === "kaplanbek")!;
@@ -57,6 +80,7 @@ export function WeatherStrip() {
           main={`${konysbayeva.queueHoursRange![0]}–${konysbayeva.queueHoursRange![1]} ${c.weather.hours}`}
           sub={c.weather.queue}
           sourceId="spot-uz-queue"
+          sourceText={`${c.weather.observed} 03.11.2026`}
         />
         <PostCard
           name={kaplanbek.name}
@@ -65,6 +89,7 @@ export function WeatherStrip() {
           main={`${kaplanbek.queueHoursRange![0]}–${kaplanbek.queueHoursRange![1]} ${c.weather.hours}`}
           sub={c.weather.queue}
           sourceId="kgd-kaplanbek"
+          sourceText={`${c.weather.regime} с 01.2025`}
         />
         <PostCard
           name={dostyk.name}
@@ -73,6 +98,7 @@ export function WeatherStrip() {
           main={`$${dostyk.spreadUsd![0]}–$${dostyk.spreadUsd![1]}`}
           sub={c.weather.terminalSpread}
           sourceId="dostyk-lottery"
+          sourceText={`${c.weather.observed} 04.11.2026`}
         />
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -88,7 +114,36 @@ export function WeatherStrip() {
           {c.weather.report}
         </Button>
       </div>
-      <QueueReportDialog open={reportOpen} onOpenChange={setReportOpen} />
+
+      {/* Лента отчётов людей: имя, часы, время — как обещал тост */}
+      {reports.length > 0 && (
+        <div className="mt-2 bg-paper-deep/40 border border-line rounded-jolda px-3 py-2">
+          <p className="text-[10px] uppercase tracking-wide text-ink-soft font-bold flex items-center gap-1.5">
+            <UserRound className="size-3" /> {c.weather.reportsTitle}
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {reports.slice(0, 3).map((r, i) => (
+              <li key={i} className="text-[11px] text-ink-soft leading-snug">
+                <span className="font-semibold text-ink tnum">{r.hours} {c.weather.hours}</span>{" "}
+                · {r.reporter} · {new Date(r.observedAt).toLocaleString("ru-RU", {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                {r.postId === "kaplanbek" ? ` · Капланбек` : ` · Конысбаева`}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[10px] text-ink-soft/80">{c.weather.reportsNote}</p>
+        </div>
+      )}
+
+      <QueueReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        onSaved={loadReports}
+      />
     </section>
   );
 }
@@ -100,6 +155,7 @@ function PostCard({
   main,
   sub,
   sourceId,
+  sourceText,
 }: {
   name: string;
   strainKey: string;
@@ -107,6 +163,7 @@ function PostCard({
   main: string;
   sub: string;
   sourceId: string;
+  sourceText: string;
 }) {
   return (
     <div className="bg-card border border-line rounded-jolda px-3 py-2.5 flex items-center gap-3 rise-in">
@@ -121,7 +178,7 @@ function PostCard({
       <div className="text-right shrink-0">
         <p className="text-lg font-bold tnum leading-none">{main}</p>
         <p className="text-[11px] text-ink-soft">
-          {sub} <RawSourceChip sourceId={sourceId} />
+          {sub} <RawSourceChip sourceId={sourceId} text={sourceText} />
         </p>
       </div>
     </div>
@@ -135,9 +192,11 @@ function PostCard({
 function QueueReportDialog({
   open,
   onOpenChange,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  onSaved: () => void;
 }) {
   const [hours, setHours] = React.useState("");
   const [reporter, setReporter] = React.useState("");
@@ -147,11 +206,11 @@ function QueueReportDialog({
   const c = getCopy(locale);
 
   const submit = async () => {
-    const h = Number(hours);
+    const h = Number(hours.replace(",", "."));
     if (!Number.isFinite(h) || h < 0 || h > 240 || !reporter.trim()) {
       toast({
         title: "Заполните часы и имя",
-        description: "Часы 0–240, имя — как вас зовут водители.",
+        description: "Часы 0–240, имя — как вас знают водители.",
         variant: "destructive",
       });
       return;
@@ -171,9 +230,10 @@ function QueueReportDialog({
       if (!res.ok) throw new Error("bad status");
       toast({
         title: "Спасибо. Отчёт записан.",
-        description: "Он появится в погоде с вашим именем и временем. DEMO — не телеметрия.",
+        description: "Он уже в ленте под погодой — с вашим именем и временем. DEMO — не телеметрия.",
       });
       setReportOpenState();
+      onSaved();
     } catch {
       toast({
         title: "Сеть не отвечает",
@@ -246,20 +306,6 @@ function QueueReportDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Последние отчёты людей — маленькая лента под погодой, если есть. */
-export function useQueueReports() {
-  const [reports, setReports] = React.useState<
-    Array<{ postId: string; hours: number; reporter: string; observedAt: string }>
-  >([]);
-  React.useEffect(() => {
-    fetch("/api/reports")
-      .then((r) => (r.ok ? r.json() : { reports: [] }))
-      .then((d) => setReports(d.reports ?? []))
-      .catch(() => setReports([]));
-  }, []);
-  return reports;
 }
 
 export const WEATHER_AS_OF = ASSUMPTIONS.asOfLabel;

@@ -3,13 +3,16 @@
  * Обещание: карточка, которую не стыдно переслать в WhatsApp.
  * Два лица: клиенту (цена, сроки, что включено) и себе (полка, маржа,
  * отпечаток). Замораживается на 48 часов. Копирование обязано работать.
+ *
+ * Неизменяемость всерьёз: текст строится из ЗАМОРОЖЕННОЙ записи (record),
+ * а не из живого расчёта — смена истории не переписывает выданное обещение.
+ * Смена цены — это новая версия: v2 с parentPublicId и новым отпечатком.
  */
 import * as React from "react";
 import {
   buildPromise,
   promiseClientText,
   promiseOwnerText,
-  formatArrival,
   formatValidUntil,
 } from "@/engine";
 import type { LandedResult, PromiseRecord } from "@/engine/types";
@@ -36,8 +39,24 @@ export function PromiseCard({
   const [record, setRecord] = React.useState<PromiseRecord | null>(null);
   const [face, setFace] = React.useState<"client" | "owner">("client");
   const [clientPrice, setClientPrice] = React.useState<number | null>(null);
+  const [savingV2, setSavingV2] = React.useState(false);
 
   const canCreate = landed.winnerRouteId != null;
+  const priceDirty =
+    record != null && clientPrice != null && clientPrice !== record.clientPrice;
+
+  const saveToServer = React.useCallback(async (p: PromiseRecord) => {
+    try {
+      const res = await fetch("/api/promises", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      toast({ title: c.promise.saveFail });
+    }
+  }, [c.promise.saveFail]);
 
   const freeze = async () => {
     if (!landed.winnerRouteId) return;
@@ -52,27 +71,48 @@ export function PromiseCard({
     freezePromise(p);
     toast({ title: c.promise.frozen, description: `${c.promise.validUntil} — до ${formatValidUntil(p.validUntilIso)}` });
     // Тихо сохраняем на сервер; локальная копия уже живёт в браузере.
+    void saveToServer(p);
+  };
+
+  /** Новая версия: новое тело обещания, v+1, parentPublicId, свежий срок. */
+  const freezeVersion = async () => {
+    if (!record || !landed.winnerRouteId || clientPrice == null) return;
+    setSavingV2(true);
     try {
-      const res = await fetch("/api/promises", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
+      const v2 = buildPromise({
+        shipment,
+        landed,
+        routeId: landed.winnerRouteId,
+        clientPrice,
+        version: record.version + 1,
+        parentPublicId: record.publicId,
       });
-      if (!res.ok) throw new Error();
-    } catch {
-      toast({ title: c.promise.saveFail });
+      setRecord(v2);
+      freezePromise(v2);
+      toast({ title: c.promise.versionFrozen, description: `${v2.publicId} · v${v2.version} ← ${record.publicId}` });
+      void saveToServer(v2);
+    } finally {
+      setSavingV2(false);
     }
   };
 
+  /** Текст — из замороженной записи; цена — из поля, если её правят. */
+  const effectiveRecord: PromiseRecord | null = record
+    ? { ...record, clientPrice: clientPrice ?? record.clientPrice }
+    : null;
+
   const copyText = async () => {
-    if (!record) return;
+    if (!effectiveRecord) return;
     const text =
       face === "client"
-        ? promiseClientText(record, landed.catalogRow.nameRu)
-        : promiseOwnerText(record, landed.catalogRow.nameRu);
+        ? promiseClientText(effectiveRecord, effectiveRecord.catalogRow.nameRu)
+        : promiseOwnerText(effectiveRecord, effectiveRecord.catalogRow.nameRu);
     try {
       await navigator.clipboard.writeText(text);
-      toast({ title: c.promise.copied });
+      toast({
+        title: c.promise.copied,
+        description: priceDirty ? c.promise.priceChanged : undefined,
+      });
     } catch {
       // Фолбэк для старых браузеров
       const ta = document.createElement("textarea");
@@ -81,7 +121,7 @@ export function PromiseCard({
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      toast({ title: c.promise.copied });
+      toast({ title: c.promise.copied, description: priceDirty ? c.promise.priceChanged : undefined });
     }
   };
 
@@ -97,8 +137,8 @@ export function PromiseCard({
   };
 
   const marginPct =
-    record && clientPrice != null && clientPrice > 0
-      ? ((clientPrice - record.shelfCostPerUnit) / clientPrice) * 100
+    effectiveRecord && clientPrice != null && clientPrice > 0
+      ? ((clientPrice - effectiveRecord.shelfCostPerUnit) / clientPrice) * 100
       : null;
 
   return (
@@ -108,8 +148,9 @@ export function PromiseCard({
       {!record ? (
         <div className="bg-card border border-line rounded-jolda p-4">
           <p className="text-xs text-ink-soft leading-relaxed mb-3">
-            Заморозим FX, тариф, код, маршрут, очередь и цену на 48 часов. Потом любой счёт
-            можно разобрать в «Вскрытии» — расхождение станет разговором с экспедитором, а не ощущением.
+            Заморозим FX, тариф, код, маршрут, очередь и цену на 48 часов. В обещание уходит
+            окно P10–P90 — то же, что в карточке маршрута. Потом любой счёт можно разобрать
+            в «Вскрытии» — расхождение станет разговором с экспедитором, а не ощущением.
           </p>
           <Button
             onClick={freeze}
@@ -150,22 +191,21 @@ export function PromiseCard({
             <span className="stamp">{record.publicId}</span>
           </div>
 
-          {/* Клиентское лицо */}
+          {/* Клиентское лицо — из замороженной записи, не из живого расчёта */}
           {face === "client" ? (
             <div className="space-y-2.5">
               <p className="text-sm leading-snug whitespace-pre-line">
-                {promiseClientText(record, landed.catalogRow.nameRu)}
+                {promiseClientText(effectiveRecord!, effectiveRecord!.catalogRow.nameRu)}
               </p>
               <p className="text-[11px] text-ink-soft">
-                {c.promise.assumptions}: код {record.catalogRow.tnved} · тариф {record.tariffVersion} ·
-                курс-допущение USD {record.fx.usdKzt} · очередь до {record.queueAssumptionHours ?? 0} ч ·{" "}
+                {c.promise.assumptions}: код {record.catalogRow.tnved} · тариф {record.tariffVersion} ·{" "}
                 {record.weatherAsOf}
               </p>
             </div>
           ) : (
             <div className="space-y-2.5">
               <p className="text-sm leading-snug whitespace-pre-line tnum">
-                {promiseOwnerText(record, landed.catalogRow.nameRu)}
+                {promiseOwnerText(effectiveRecord!, effectiveRecord!.catalogRow.nameRu)}
               </p>
               <div className="grid gap-1.5">
                 <Label htmlFor="client-price" className="text-[11px] text-ink-soft">
@@ -190,6 +230,11 @@ export function PromiseCard({
                     · {c.promise.costLabel}: <Kzt value={record.shelfCostPerUnit} />
                   </p>
                 )}
+                {priceDirty && (
+                  <p className="text-[11px] text-risk leading-snug border-l-2 border-risk pl-2">
+                    {c.promise.priceChanged}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -207,21 +252,33 @@ export function PromiseCard({
             >
               <Link2 className="size-3.5" /> {c.promise.share}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => setRecord(null)}
-              className="h-9 border-line bg-transparent hover:bg-accent text-xs"
-            >
-              Новая версия
-            </Button>
+            {priceDirty ? (
+              <Button
+                onClick={freezeVersion}
+                disabled={savingV2}
+                className="h-9 bg-saffron text-ink hover:bg-saffron/90 text-xs font-semibold"
+              >
+                <Snowflake className="size-3.5" /> {c.promise.freezeVersion} · v{record.version + 1}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRecord(null);
+                  setClientPrice(null);
+                }}
+                className="h-9 border-line bg-transparent hover:bg-accent text-xs"
+              >
+                {c.promise.newVersion}
+              </Button>
+            )}
           </div>
           <p className="mt-2 text-[11px] text-ink-soft tnum">
             {c.promise.fingerprint}: {record.fingerprint} · до {formatValidUntil(record.validUntilIso)}
+            {record.parentPublicId ? ` · v${record.version} ← ${record.parentPublicId}` : ""}
           </p>
         </div>
       )}
     </section>
   );
 }
-
-export { formatArrival };

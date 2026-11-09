@@ -1,12 +1,13 @@
 "use client";
 /**
- * Стол: герой-полка, погода, композер, развилка, маршруты, префлайт,
- * обещание, пульс, что-если. Мобильная: полка первой.
+ * Стол: путь решения, герой-полка, погода, композер, развилка, маршруты,
+ * префлайт, решение, обещание, пульс, что-если. Мобильная: полка первой.
  */
 import * as React from "react";
 import { computeLanded } from "@/engine";
 import { useJolda, whatIfOverrides } from "@/lib/store";
 import { getCopy } from "@/copy";
+import { StepsStrip } from "./steps-strip";
 import { WeatherStrip } from "./weather-strip";
 import { Composer } from "./composer";
 import { ForkPanel } from "./fork-panel";
@@ -15,6 +16,7 @@ import { PreflightPanel } from "./preflight-panel";
 import { PromiseCard } from "./promise-card";
 import { PulsePanel } from "./pulse-panel";
 import { WhatIfPanel } from "./whatif-panel";
+import { DecisionPanel } from "./decision-panel";
 import { VerdictBadge } from "./bits";
 import { formatKzt } from "@/engine/money";
 
@@ -37,12 +39,16 @@ export function DeskView() {
       <div className="order-2 lg:order-1 min-w-0">
         <WeatherStrip />
         <Composer />
-        <PreflightPanel shipment={shipment} />
+        <div id="preflight-panel" className="scroll-mt-24">
+          <PreflightPanel shipment={shipment} />
+        </div>
         <WhatIfPanel shipment={shipment} />
       </div>
 
       {/* Правая колонка: полка и маршруты */}
       <div className="order-1 lg:order-2 min-w-0">
+        <StepsStrip />
+
         {/* Герой */}
         <div id="shelf-hero" className="mb-4 bg-ink text-paper rounded-jolda p-5 relative overflow-hidden scroll-mt-20">
           <div
@@ -78,9 +84,15 @@ export function DeskView() {
           <p className="text-xs text-paper/70 mt-2 leading-relaxed">{winner.riskSentenceRu}</p>
         </div>
 
-        <RouteCards shipment={shipment} landed={landed} />
+        <DecisionPanel shipment={shipment} />
+
+        <div id="routes-anchor" className="scroll-mt-24">
+          <RouteCards shipment={shipment} landed={landed} />
+        </div>
         <ForkPanel shipment={shipment} />
-        <PromiseCard shipment={shipment} landed={landed} />
+        <div id="promise-anchor" className="scroll-mt-24">
+          <PromiseCard shipment={shipment} landed={landed} />
+        </div>
         <PulsePanel shipment={shipment} landed={landed} />
       </div>
     </div>

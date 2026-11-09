@@ -2,18 +2,20 @@
 /**
  * Композер: истории, сообщение поставщика, поля, которые заполнил
  * извлекатель и которые она может поправить. Кнопка «Посчитать полку»
- * работает офлайн против каталога.
+ * всегда прогоняет извлекатель по тексту (как обещает сценарий демо),
+ * считает полку с текущими «что-если» и ведёт к результату. Работает офлайн.
  */
 import * as React from "react";
 import {
   STORIES,
   deterministicExtract,
   CATALOG,
-  getStory,
+  computeLanded,
+  formatKzt,
   type ExtractDraft,
 } from "@/engine";
 import type { CatalogRow, CurrencyCode, Incoterm, Origin, PostId, Shipment } from "@/engine/types";
-import { useJolda } from "@/lib/store";
+import { useJolda, hasManualEdits, whatIfOverrides } from "@/lib/store";
 import { getCopy } from "@/copy";
 import { SectionTitle } from "./bits";
 import { Button } from "@/components/ui/button";
@@ -29,10 +31,19 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ChevronDown, Sparkles, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { computeLanded, formatKzt } from "@/engine";
 import { Calculator } from "lucide-react";
 
 const CURRENCIES: CurrencyCode[] = ["CNY", "USD", "EUR", "UZS", "KZT"];
@@ -54,17 +65,31 @@ export function Composer() {
 
   const [extractSource, setExtractSource] = React.useState<"fixture" | "local" | "model">("fixture");
   const [busy, setBusy] = React.useState(false);
+  const [pendingStory, setPendingStory] = React.useState<string | null>(null);
+
+  /** Смена истории с честным предупреждением, если есть ручные правки. */
+  const switchStory = (id: string) => {
+    if (id === storyId) return;
+    const st = useJolda.getState();
+    if (hasManualEdits({ storyId: st.storyId, shipment: st.shipment, messageText: st.messageText, whatIf: st.whatIf })) {
+      setPendingStory(id);
+      return;
+    }
+    loadStory(id);
+    setExtractSource("fixture");
+  };
 
   const applyDraft = (draft: ExtractDraft, source: "local" | "model") => {
     const patch: Partial<Shipment> = {};
     if (draft.origin) patch.origin = draft.origin;
     if (draft.pieces != null) patch.pieces = draft.pieces;
     if (draft.chargeableKg != null) patch.chargeableKg = draft.chargeableKg;
+    if (draft.volumeM3 != null) patch.volumeM3 = draft.volumeM3;
     if (draft.currency) patch.currency = draft.currency;
     if (draft.incoterm) patch.incoterm = draft.incoterm;
     if (draft.unitPrice != null) patch.unitPrice = draft.unitPrice;
     if (draft.goodsValue != null) patch.goodsValue = draft.goodsValue;
-    if (draft.originCert != null) patch.originCert = draft.originCert;
+    if (draft.originCertState) patch.originCertState = draft.originCertState;
     if (draft.bazaarCeiling != null) patch.bazaarCeiling = draft.bazaarCeiling;
     if (draft.catalogRowId) patch.catalogRowId = draft.catalogRowId;
     if (Object.keys(patch).length > 0) {
@@ -79,12 +104,13 @@ export function Composer() {
     applyDraft(draft, "local");
     const fields = Object.keys(draft).length;
     toast({
-      title: fields > 1 ? c.composer.parsed : "Извлекатель нашёл мало",
+      title: fields > 1 ? c.composer.parsed : c.composer.parsedFew,
       description:
         fields > 1
           ? `${c.composer.readLocally}: ${Object.keys(draft).join(", ")}`
           : "Проверьте поля руками — сообщение нестандартное.",
     });
+    return fields;
   };
 
   /** Усиление моделью: один вызов API, тихий фолбэк на локальный парсер. */
@@ -114,16 +140,15 @@ export function Composer() {
     }
   };
 
-  /** Главная кнопка: разобрать сообщение, посчитать полку, показать её. Работает офлайн. */
+  /**
+   * Главная кнопка: прогнать извлекатель по сообщению (всегда — как в сценарии
+   * демо), посчитать полку с текущими «что-если» и привести глаз к результату.
+   */
   const computeShelf = () => {
-    const story = getStory(storyId ?? "");
-    if (story && messageText !== story.message) {
-      const draft = deterministicExtract(messageText);
-      applyDraft(draft, "local");
-    }
-    // Полка считается локальным движком — сеть не нужна.
+    parseLocally();
+    // Полка считается локальным движком — сеть не нужна; «что-если» учитывается.
     const state = useJolda.getState();
-    const landed = computeLanded(state.shipment);
+    const landed = computeLanded(state.shipment, whatIfOverrides(state.whatIf));
     const winner = landed.quotes.find((q) => q.isWinner);
     if (winner) {
       toast({
@@ -134,7 +159,7 @@ export function Composer() {
     document.getElementById("shelf-hero")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  const story = getStory(storyId ?? "");
+  const story = STORIES.find((s) => s.id === storyId);
   const selectedRow = CATALOG.find((r) => r.id === shipment.catalogRowId);
   const isUz = shipment.origin === "UZ";
 
@@ -173,10 +198,7 @@ export function Composer() {
             <button
               key={s.id}
               type="button"
-              onClick={() => {
-                loadStory(s.id);
-                setExtractSource("fixture");
-              }}
+              onClick={() => switchStory(s.id)}
               className={cn(
                 "px-3 h-8 rounded-full text-xs font-medium border transition-colors",
                 storyId === s.id
@@ -231,7 +253,16 @@ export function Composer() {
               value={shipment.chargeableKg}
               onChange={(v) => patchShipment({ chargeableKg: v })}
               min={1}
-              step="0.5"
+              step={0.5}
+            />
+          </Field>
+
+          <Field label={c.composer.fields.volume}>
+            <NumberInput
+              value={shipment.volumeM3 ?? 0}
+              onChange={(v) => patchShipment({ volumeM3: v > 0 ? v : null })}
+              min={0}
+              step={0.1}
             />
           </Field>
 
@@ -319,23 +350,17 @@ export function Composer() {
           )}
         </div>
 
-        {/* Переключатели */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 pt-3 border-t border-line">
-          <ToggleRow
-            label={c.composer.fields.originCert}
-            state={
-              shipment.originCert ? "on" : "off"
-            }
-            hint={shipment.originCert ? c.composer.certOn : c.composer.certOff}
-            checked={shipment.originCert}
-            onCheckedChange={(v) => patchShipment({ originCert: v })}
-          />
-          <ToggleRow
-            label={c.composer.fields.insurance}
-            state={shipment.insuranceOn ? "on" : "off"}
-            checked={shipment.insuranceOn}
-            onCheckedChange={(v) => patchShipment({ insuranceOn: v })}
-          />
+        {/* Сертификат происхождения: состояние доказательства, не «поверил» */}
+        <div className="mt-3 pt-3 border-t border-line">
+          <CertStateControl />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-2.5">
+            <ToggleRow
+              label={c.composer.fields.insurance}
+              state={shipment.insuranceOn ? "on" : "off"}
+              checked={shipment.insuranceOn}
+              onCheckedChange={(v) => patchShipment({ insuranceOn: v })}
+            />
+          </div>
         </div>
 
         {/* Главная кнопка */}
@@ -389,10 +414,15 @@ export function Composer() {
                   value={shipment.lastMileOverrideUsd ?? defaultLastMile(shipment)}
                   onChange={(v) => patchShipment({ lastMileOverrideUsd: v })}
                   min={0}
-                  step="5"
+                  step={5}
                 />
               </Field>
             </div>
+            {selectedRow?.classificationProvisional && (
+              <p className="mt-2 text-[11px] text-saffron leading-snug border-l-2 border-saffron pl-2.5">
+                ⚠ {c.fork.provisional}: {selectedRow.classificationNote}
+              </p>
+            )}
             {story && (
               <p className="mt-2 text-[11px] text-ink-soft">
                 Урок истории: {story.teaching}
@@ -401,7 +431,73 @@ export function Composer() {
           </CollapsibleContent>
         </Collapsible>
       </div>
+
+      {/* Подтверждение смены истории */}
+      <AlertDialog open={pendingStory != null} onOpenChange={(o) => !o && setPendingStory(null)}>
+        <AlertDialogContent className="bg-card border-line rounded-jolda max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-sm font-bold">{c.composer.switchConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs leading-relaxed">
+              {c.composer.switchConfirmBody}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="h-9 text-xs border-line bg-transparent">
+              {c.composer.switchConfirmNo}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="h-9 text-xs bg-ink text-paper hover:bg-ink/90"
+              onClick={() => {
+                if (pendingStory) {
+                  loadStory(pendingStory);
+                  setExtractSource("fixture");
+                }
+                setPendingStory(null);
+              }}
+            >
+              {c.composer.switchConfirmYes}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
+  );
+}
+
+/** Трёхпозиционный контроль сертификата: нет / обещан / в руках и проверен. */
+function CertStateControl() {
+  const locale = useJolda((s) => s.locale);
+  const c = getCopy(locale);
+  const shipment = useJolda((s) => s.shipment);
+  const patchShipment = useJolda((s) => s.patchShipment);
+  const options: Array<{ id: "none" | "promised" | "verified"; label: string; hint: string; tone: string }> = [
+    { id: "none", label: c.composer.fields.certNone, hint: c.composer.fields.certNone, tone: "" },
+    { id: "promised", label: c.composer.fields.certPromised, hint: c.composer.fields.certPromised, tone: "text-saffron" },
+    { id: "verified", label: c.composer.fields.certVerified, hint: c.composer.fields.certVerified, tone: "text-good" },
+  ];
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-[11px] text-ink-soft leading-tight">{c.composer.fields.originCert}</span>
+      <div className="flex border border-input rounded-md overflow-hidden h-9 bg-background max-w-xl" role="group" aria-label={c.composer.fields.originCert}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => patchShipment({ originCertState: o.id })}
+            className={cn(
+              "flex-1 text-[11px] font-medium transition-colors px-2 leading-tight",
+              shipment.originCertState === o.id ? "bg-ink text-paper" : "hover:bg-accent text-ink-soft",
+            )}
+            aria-pressed={shipment.originCertState === o.id}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className={cn("text-[10px] leading-tight", options.find((o) => o.id === shipment.originCertState)?.tone ?? "text-ink-soft")}>
+        {options.find((o) => o.id === shipment.originCertState)?.hint}
+      </p>
+    </div>
   );
 }
 

@@ -24,17 +24,19 @@ export interface TrapResult {
   formulaRu: string;
 }
 
-/** Три остановки кошелька: поставщик → граница (очистка) → склад. */
+/** Три остановки кошелька: поставщик → граница (очистка) → склад.
+ *  Сроки — от того же окна P10–P90, что и обещание клиенту. */
 export function buildCalendar(shipment: Shipment, quote: RouteQuote): CalendarStop[] {
   const route = getRoute(quote.routeId);
   const inco = INCOTERMS[shipment.incoterm];
-  const clearanceDay = Math.max(1, quote.eta.highDays - 1); // очистка у границы перед последней милей
+  const clearanceDay = Math.max(1, Math.ceil(quote.eta.p90Days - 1)); // очистка у границы перед последней милей
+  const warehouseDay = Math.max(clearanceDay, Math.ceil(quote.eta.p90Days));
   const goodsKzt = quote.waterfall.find((l) => l.key === "goods")?.amountKzt ?? 0;
   const freightKzt = quote.waterfall.find((l) => l.key === "freight")?.includedInGoods
     ? 0
     : quote.freightKzt;
 
-  const paySupplierDay = shipment.incoterm === "EXW" ? 0 : shipment.incoterm === "FCA" ? 2 : clearanceDay - 1;
+  const paySupplierDay = shipment.incoterm === "EXW" ? 0 : shipment.incoterm === "FCA" ? 2 : Math.max(0, clearanceDay - 1);
 
   return [
     {
@@ -55,7 +57,7 @@ export function buildCalendar(shipment: Shipment, quote: RouteQuote): CalendarSt
     {
       key: "warehouse",
       labelRu: "Брокер, терминал, последняя миля",
-      dayOffset: quote.eta.highDays,
+      dayOffset: warehouseDay,
       amountKzt:
         (quote.waterfall
           .filter(
@@ -75,13 +77,13 @@ export function computeTrap(
   annualRatePct?: number,
 ): TrapResult {
   const rate = annualRatePct ?? ASSUMPTIONS.annualCapitalRatePct;
-  const daysToSell = quote.eta.highDays;
+  const daysToSell = Math.round((quote.eta.p90Days + quote.eta.p10Days) / 2 * 10) / 10;
   const trapped = roundKzt((quote.totalKzt * rate) / 100 / 365 * daysToSell);
   return {
     daysToSell,
     trappedKzt: trapped,
     annualRatePct: rate,
-    formulaRu: `Деньги спят: партия ${quote.totalKzt} ₸ × ${rate.toString().replace(".", ",")}% / 365 × ${daysToSell} дн = ${trapped} ₸`,
+    formulaRu: `Деньги спят: партия ${quote.totalKzt} ₸ × ${rate.toString().replace(".", ",")}% / 365 × ${daysToSell.toString().replace(".", ",")} дн (цент окна P10–P90) = ${trapped} ₸`,
   };
 }
 

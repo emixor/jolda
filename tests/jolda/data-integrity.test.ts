@@ -34,6 +34,34 @@ describe("sources registry", () => {
     const cis = SOURCES.find((s) => s.id === "cis-fta-uz")!;
     expect(cis.status).toBe("UNVERIFIED");
   });
+
+  test("the Tax Code source points at the REAL 2025 Code (№ 214-VIII, adilet K2500000214)", () => {
+    const tax = SOURCES.find((s) => s.id === "tax-code-214")!;
+    expect(tax.url).toBe("https://adilet.zan.kz/rus/docs/K2500000214");
+    expect(tax.title).toContain("214-VIII");
+    expect(tax.title).toContain("18.07.2025");
+    const base = SOURCES.find((s) => s.id === "tax-code-vat-base")!;
+    expect(base.title).toContain("466");
+    expect(tax.title).toContain("503");
+  });
+
+  test("the Dostyk terminal source is a working news URL, not the dead kurst.kz", () => {
+    const dostyk = SOURCES.find((s) => s.id === "dostyk-lottery")!;
+    expect(dostyk.url).not.toContain("kurst.kz");
+    expect(dostyk.url).toContain("total.kz");
+  });
+
+  test("КоАП 551 and the 2026 budget law point at exact adilet documents", () => {
+    const koap = SOURCES.find((s) => s.id === "koap-551")!;
+    expect(koap.url).toBe("https://adilet.zan.kz/rus/docs/K1400000235");
+    const budget = SOURCES.find((s) => s.id === "budget-2026-mrp")!;
+    expect(budget.url).toBe("https://adilet.zan.kz/rus/docs/Z2500000239");
+  });
+
+  test("ЕЭК № 110 points at the official register entry", () => {
+    const eec = SOURCES.find((s) => s.id === "eec-110-apparel")!;
+    expect(eec.url).toContain("docs.eaeunion.org/documents/");
+  });
 });
 
 describe("rules registry", () => {
@@ -42,6 +70,20 @@ describe("rules registry", () => {
       const src = SOURCES.find((s) => s.id === rule.sourceId);
       expect(src).toBeDefined();
     }
+  });
+
+  test("rule ids are unique and use the dotted internal format", () => {
+    const rules = Object.values(RULES);
+    const ids = rules.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z]+(\.[a-z0-9_]+)+$/);
+  });
+
+  test("customs-value construction has its own rule and source (not the VAT rule)", () => {
+    const cv = RULES.customsValueConstruction;
+    expect(cv.id).toBe("eaeu.customs.value");
+    expect(cv.sourceId).not.toBe("kz.vat.import_base");
+    expect(SOURCES.find((s) => s.id === cv.sourceId)).toBeDefined();
   });
 
   test("key 2026 numbers are exact", () => {
@@ -67,6 +109,12 @@ describe("catalog integrity", () => {
       expect(row.keywords.length).toBeGreaterThan(0);
       expect(row.illustrative).toBe(true); // весь набор честно помечен иллюстративным
     }
+  });
+
+  test("hoodie classification is marked provisional with an explicit note", () => {
+    const hoodie = CATALOG.find((r) => r.id === "hoodie")!;
+    expect(hoodie.classificationProvisional).toBe(true);
+    expect(hoodie.classificationNote).toContain("состав");
   });
 
   test("apparel shock rows carry validity windows ending 2027-09-30", () => {
@@ -158,13 +206,28 @@ describe("stories and invoices", () => {
       expect(s.fixture.pieces).toBeGreaterThan(0);
       expect(s.fixture.chargeableKg).toBeGreaterThan(0);
       expect(s.teaching.length).toBeGreaterThan(10);
+      // Состояние сертификата — только допустимые значения из машины состояний
+      expect(["none", "promised", "verified"]).toContain(s.fixture.originCertState);
     }
   });
 
-  test("story A calibration: EXW 45 CNY, ceiling 7100 — дешёвый фрахт проигрывает", () => {
+  test("story A calibration: EXW 45 CNY, ceiling 7100, 0.9 m³ parity — дешёвый фрахт проигрывает", () => {
     const a = STORIES.find((s) => s.id === "hoodies")!;
     expect(a.fixture.unitPrice).toBe(45);
     expect(a.fixture.bazaarCeiling).toBe(7100);
+    expect(a.fixture.volumeM3).toBe(0.9);
+    // 0,9 м³ × 200 кг/м³ = 180 кг — точный паритет объёмного и фактического веса
+    expect(a.fixture.volumeM3! * ASSUMPTIONS.volumetricKgPerM3).toBe(a.fixture.chargeableKg);
+  });
+
+  test("story B: the certificate is honestly PROMISED — the supplier said «будет»", () => {
+    const b = STORIES.find((s) => s.id === "grapes")!;
+    expect(b.fixture.originCertState).toBe("promised");
+  });
+
+  test("volumetric factor is an explicit, documented assumption", () => {
+    expect(ASSUMPTIONS.volumetricKgPerM3).toBe(200);
+    expect(ASSUMPTIONS.volumetricNote).toContain("фактическому весу");
   });
 
   test("two autopsy fixtures: messy and clean", () => {

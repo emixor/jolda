@@ -48,7 +48,7 @@ describe("smoke", () => {
     const row = getCatalogRow("hoodie");
     const fx = fxFromAssumptions();
     const cvKzt = 10_000 * fx.eurKzt; // €10 000
-    const duty = computeDuty(row, "CN", false, cvKzt, 1000, fx, "2026-11-09");
+    const duty = computeDuty(row, "CN", "none", cvKzt, 1000, fx, "2026-11-09");
     const dutyEur = duty.dutyKzt / fx.eurKzt;
     expect(dutyEur).toBe(2250);
   });

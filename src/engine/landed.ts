@@ -2,10 +2,14 @@
  * Лендед-кост: полный водопад от фабрики до полки, вердикт и победитель.
  * Чистая функция: shipment + допущения → цифры. Никакого React, никакой сети.
  * Победитель — лучшая полка (вердикт → цена → окно), а не дешёвый фрахт.
+ *
+ * Два разных килограмма (объявлены явно, чтобы их не путали):
+ *  - фактический вес (chargeableKg) — база специфической пошлины €/кг;
+ *  - объёмный вес фрахта max(факт, м³ × 200) — база тарифа перевозчика.
+ * Фрахт по объёму, пошлина по факту — так устроен счёт экспедитора.
  */
 import {
   ASSUMPTIONS,
-  CORRIDORS,
   ROUTES,
   VERDICT_RANK,
   fxFromAssumptions,
@@ -20,6 +24,7 @@ import { computeDelay } from "./delay";
 import { monteCarloEta } from "./montecarlo";
 import { convertToKzt, roundKzt } from "./money";
 import type {
+  CatalogRow,
   DelayClass,
   FxRates,
   LandedResult,
@@ -41,11 +46,26 @@ export interface LandedOverrides {
   brokerFeeKzt?: number;
   /** Что-если: верхняя граница очереди на посту, часы. */
   queueHoursHighOverride?: number;
+  /** Что-если: терминал Достыка, USD на партию (лотерея ↔ договор). */
+  railTerminalUsd?: number;
 }
 
-function freightUsdFor(routeId: RouteId, kg: number, overrides?: LandedOverrides): number {
+/** Объёмный вес фрахта: max(факт, м³ × 200) — модель сборных перевозок. */
+export function chargeableFreightKgFor(shipment: Shipment): number {
+  const vol = shipment.volumeM3 ?? null;
+  if (vol == null || vol <= 0) return shipment.chargeableKg;
+  return Math.max(shipment.chargeableKg, vol * (ASSUMPTIONS.volumetricKgPerM3 ?? 200));
+}
+
+/** Фрахт в USD по тарифу маршрута — от объёмного веса, не от «таможенного». */
+export function freightUsdFor(
+  routeId: RouteId,
+  shipment: Shipment,
+  overrides?: LandedOverrides,
+): number {
   const route = getRoute(routeId);
   const f = route.freight;
+  const kg = chargeableFreightKgFor(shipment);
   if (routeId === "cn-rail") {
     const perKg = overrides?.railFreightUsdPerKg ?? f.usdPerKg ?? 1.15;
     const chargeable = Math.max(kg, f.minChargeableKg ?? 30);
@@ -55,10 +75,36 @@ function freightUsdFor(routeId: RouteId, kg: number, overrides?: LandedOverrides
     const raw = (f.usdPerKg ?? 1.7) * kg;
     return Math.max(raw, f.minChargeUsd ?? 120);
   }
-  // uz-truck
+  // uz-truck: плоская ставка до 1500 кг + перевес
   const flat = f.flatUsdUnder1500kg ?? 180;
   if (kg <= 1500) return flat;
   return flat + (f.usdPerKgOver1500 ?? 0.08) * (kg - 1500);
+}
+
+/** Таможенная стоимость по правилу маршрута и инкотерму — единая для движка и развилки. */
+export function estimateCustomsValue(
+  shipment: Shipment,
+  routeId: RouteId,
+  fx: FxRates,
+  overrides?: LandedOverrides,
+): { cvKzt: number; goodsKzt: number; freightToBorderKzt: number; insuranceKzt: number; freightUsd: number } {
+  const route = getRoute(routeId);
+  const inco = INCOTERMS[shipment.incoterm];
+  const goodsKzt = convertToKzt(shipment.goodsValue, shipment.currency, fx);
+  const insuranceKzt = shipment.insuranceOn
+    ? roundKzt((goodsKzt * ASSUMPTIONS.insuranceRatePct) / 100)
+    : 0;
+  const freightUsd = freightUsdFor(routeId, shipment, overrides);
+  const freightToBorderKzt = inco.freightInCustomsValue
+    ? roundKzt(freightUsd * route.cvFreightShare * fx.usdKzt)
+    : 0;
+  return {
+    cvKzt: goodsKzt + freightToBorderKzt + insuranceKzt,
+    goodsKzt,
+    freightToBorderKzt,
+    insuranceKzt,
+    freightUsd,
+  };
 }
 
 function line(
@@ -83,7 +129,15 @@ function verdictFor(
   ceiling: number | null,
   targetMarginPct: number,
   burn: boolean,
+  units: number,
 ): { verdict: Verdict; reasonRu: string } {
+  if (units <= 0) {
+    return {
+      verdict: "NO_SELL",
+      reasonRu:
+        "Количество единиц — ноль: полку считать не из чего. Заполните «штук» или «вес».",
+    };
+  }
   if (burn) {
     return {
       verdict: "BURN",
@@ -118,6 +172,13 @@ function verdictFor(
   return { verdict: "NO_SELL", reasonRu: "Маржа отрицательная. Считайте ещё раз." };
 }
 
+/** Идентификатор правила для строки «Пошлина» — по типу ставки, а не «apparel всегда». */
+function dutyRuleIdFor(row: CatalogRow): string | undefined {
+  if (row.duty.kind === "zero-with-origin") return "cis.fta.uz";
+  if (row.validFrom && row.validTo) return "eaeu.apparel.from"; // окно действия apparel-ставок
+  return undefined;
+}
+
 function quoteFor(
   shipment: Shipment,
   routeId: RouteId,
@@ -147,6 +208,7 @@ function quoteFor(
       feeKzt: 0,
       freightKzt: 0,
       queueIdleKzt: 0,
+      queueHoursHigh: 0,
       totalKzt: 0,
       units: 0,
       shelfCostPerUnit: 0,
@@ -159,6 +221,13 @@ function quoteFor(
       co2Kg: 0,
       isWinner: false,
       containerLike: false,
+      terminalFairKzt: null,
+      terminalRangeUsd: null,
+      terminalKzt: 0,
+      lastMileKzt: 0,
+      brokerKzt: 0,
+      freightToBorderKzt: 0,
+      insuranceKzt: 0,
     };
   }
 
@@ -166,35 +235,36 @@ function quoteFor(
   let postId: PostId | undefined;
   let queueHoursRange: [number, number] | null = null;
   let queueHigh = 0;
+  const extraWarnings: RouteQuote["warnings"] = [];
   if (routeId === "uz-truck") {
     const wanted = shipment.uzPostId ?? (route.defaultPostId as PostId);
-    const post = getPost(wanted) ?? getPost(route.defaultPostId ?? "konysbayeva");
+    let post = getPost(wanted) ?? getPost(route.defaultPostId ?? "konysbayeva");
+    // Закрытый пост не обслуживает фуры: честно падаем на дефолт с предупреждением,
+    // а не считаем несуществующую очередь.
+    if (post && (post.strain === "closed" || post.freight === false)) {
+      extraWarnings.push({
+        code: "POST_UNAVAILABLE",
+        textRu: `Пост «${post.name}» закрыт для грузовых — расчёт по умолчанию: ${getPost(route.defaultPostId ?? "konysbayeva")?.name ?? "Конысбаева"}.`,
+      });
+      post = getPost(route.defaultPostId ?? "konysbayeva");
+    }
     postId = post?.id as PostId;
     queueHoursRange = post?.queueHoursRange ?? null;
     queueHigh = overrides?.queueHoursHighOverride ?? queueHoursRange?.[1] ?? 0;
   }
 
-  // --- фрахт
-  const freightUsd = freightUsdFor(routeId, shipment.chargeableKg, overrides);
+  // --- фрахт (по объёмному весу) и таможенная стоимость
+  const freightKg = chargeableFreightKgFor(shipment);
+  const freightUsd = freightUsdFor(routeId, shipment, overrides);
   const freightKzt = roundKzt(freightUsd * fx.usdKzt);
-  const freightToBorderKzt = inco.freightInCustomsValue
-    ? roundKzt(freightUsd * route.cvFreightShare * fx.usdKzt)
-    : 0;
+  const cvParts = estimateCustomsValue(shipment, routeId, fx, overrides);
+  const { cvKzt, goodsKzt, freightToBorderKzt, insuranceKzt } = cvParts;
 
-  // --- товар и страховка
-  const goodsKzt = convertToKzt(shipment.goodsValue, shipment.currency, fx);
-  const insuranceKzt = shipment.insuranceOn
-    ? roundKzt((goodsKzt * ASSUMPTIONS.insuranceRatePct) / 100)
-    : 0;
-
-  // --- таможенная стоимость
-  const cvKzt = goodsKzt + freightToBorderKzt + insuranceKzt;
-
-  // --- пошлина
+  // --- пошлина (по фактическому весу — килограмм таможни не объёмный)
   const duty = computeDuty(
     row,
     shipment.origin,
-    shipment.originCert,
+    shipment.originCertState,
     cvKzt,
     shipment.chargeableKg,
     fx,
@@ -209,13 +279,21 @@ function quoteFor(
   // --- терминал / простой
   let terminalKzt = 0;
   let terminalRange: { min: number; max: number } | null = null;
+  let terminalRangeUsd: [number, number] | null = null;
+  let terminalFairKzt: number | null = null;
   let queueIdleKzt = 0;
   if (route.terminal.kind === "range") {
     terminalRange = {
       min: roundKzt((route.terminal.minUsd ?? 90) * fx.usdKzt),
       max: roundKzt((route.terminal.maxUsd ?? 235) * fx.usdKzt),
     };
-    terminalKzt = terminalRange.max; // для полки — верхняя граница, «если повезёт» — середина
+    terminalRangeUsd = [route.terminal.minUsd ?? 90, route.terminal.maxUsd ?? 235];
+    terminalFairKzt = roundKzt((route.terminal.contractUsd ?? route.terminal.minUsd ?? 90) * fx.usdKzt);
+    // «Что если» двигает терминал: договорная доля ↔ вся вилка лотереи на её партии.
+    terminalKzt =
+      overrides?.railTerminalUsd != null
+        ? roundKzt(overrides.railTerminalUsd * fx.usdKzt)
+        : terminalRange.max; // для полки — верхняя граница, «если повезёт» — середина
   } else if (route.terminal.kind === "flat") {
     terminalKzt = roundKzt((route.terminal.flatUsd ?? 70) * fx.usdKzt);
   } else {
@@ -237,6 +315,10 @@ function quoteFor(
   const delayKzt = delay.reserveKzt;
 
   // --- водопад
+  const volumetricNote =
+    shipment.volumeM3 != null && shipment.volumeM3 > 0
+      ? ` Объёмный вес: max(${shipment.chargeableKg} кг; ${shipment.volumeM3} м³ × ${ASSUMPTIONS.volumetricKgPerM3}) = ${Math.round(freightKg * 100) / 100} кг — фрахт по объёму, пошлина по факту`
+      : "";
   const lines: WaterfallLine[] = [];
   lines.push(
     line(
@@ -252,7 +334,7 @@ function quoteFor(
       freightKzt,
       routeId === "uz-truck"
         ? `Фрахт Ташкент — Шымкент = плоская ставка ${freightUsd} USD × ${fx.usdKzt} = ${freightKzt} ₸. Ехать недолго; стоять — дорого (см. строку простоя)`
-        : `Фрахт = ${freightUsd} USD × ${fx.usdKzt} = ${freightKzt} ₸ (в ТС входит доля ${Math.round(route.cvFreightShare * 100)}% — до границы ЕАЭС)`,
+        : `Фрахт до Шымкента = ${freightUsd} USD × ${fx.usdKzt} = ${freightKzt} ₸ (в ТС входит доля ${Math.round(route.cvFreightShare * 100)}% — до границы ЕАЭС).${volumetricNote}`,
       "model",
     ),
   );
@@ -270,17 +352,29 @@ function quoteFor(
     line(
       "customsValue",
       cvKzt,
-      `Таможенная стоимость = товар ${goodsKzt} + фрахт до границы ${freightToBorderKzt}${shipment.insuranceOn ? ` + страховка ${insuranceKzt}` : ""} = ${cvKzt} ₸. Доставка по Шымкенту после очистки в ТС НЕ входит`,
+      `Таможенная стоимость = товар ${goodsKzt} + фрахт до границы ${freightToBorderKzt}${shipment.insuranceOn ? ` + страховка ${insuranceKzt}` : ""} = ${cvKzt} ₸. Доставка по Шымкенту после очистки в ТС НЕ входит${inco.freightInCustomsValue ? "" : ". DAP: транспорт уже в цене поставщика — в ТС отдельно не добавляем"}`,
       "rule",
-      { ruleId: "kz.vat.import_base" },
+      { ruleId: "eaeu.customs.value" },
     ),
   );
   lines.push(
     line("duty", duty.dutyKzt, duty.formulaRu, "rule", {
-      ruleId: "eaeu.apparel.from",
+      ruleId: dutyRuleIdFor(row),
       includedInGoods: false,
     }),
   );
+  // Акциз в базе НДС сидит, но в каталоге он нулевой: строка появляется
+  // только если ставка реально есть — не молчим и не показываем пустышку.
+  if (exciseKzt > 0) {
+    lines.push(
+      line(
+        "excise",
+        exciseKzt,
+        `Акциз = ${row.excisePct}% × ТС = ${exciseKzt} ₸ — входит в базу НДС (ст. 466(1))`,
+        "rule",
+      ),
+    );
+  }
   lines.push(
     line(
       "fee",
@@ -296,13 +390,18 @@ function quoteFor(
     }),
   );
   if (terminalRange) {
+    const fair = terminalFairKzt ?? terminalRange.min;
+    const overrideNote =
+      overrides?.railTerminalUsd != null
+        ? `Ваше допущение «что если»: ${overrides.railTerminalUsd} USD на партию`
+        : `Справедливая доля — договорная ставка $${route.terminal.contractUsd ?? 90} = ${fair} ₸; объёмная доля вилки ещё меньше. Спрашивайте с экспедитора`;
     lines.push(
       line(
         "terminal",
         terminalKzt,
-        `Терминальная лотерея на Достыке: вилка ${terminalRange.min}–${terminalRange.max} ₸ за долю сборного груза. В полку кладём верх — ${terminalRange.max} ₸; середина ${roundKzt((terminalRange.min + terminalRange.max) / 2)} ₸ — «если повезёт»`,
+        `Терминальная лотерея на Достыке: вилка ${terminalRange.min}–${terminalRange.max} ₸ — это ставка за контейнер, которую в неудачный месяц кладут на партию. В полку кладём верх — ${terminalKzt} ₸. ${overrideNote}`,
         "model",
-        { rangeMinKzt: terminalRange.min, rangeMaxKzt: terminalRange.max },
+        { rangeMinKzt: terminalRange.min, rangeMaxKzt: terminalRange.max, fairKzt: fair },
       ),
     );
   } else if (route.terminal.kind === "flat") {
@@ -378,9 +477,10 @@ function quoteFor(
     shipment.bazaarCeiling,
     shipment.targetMarginPct,
     delay.burn,
+    units,
   );
 
-  // --- окно прибытия и P10/P50/P90
+  // --- окно прибытия и P10/P50/P90 (одно и то же окно — от него же обещание)
   let eta;
   if (routeId === "uz-truck") {
     const qLow = queueHoursRange?.[0] ?? 0;
@@ -404,12 +504,12 @@ function quoteFor(
 
   const co2Kg =
     Math.round(
-      ((shipment.chargeableKg / 1000) * route.distanceKm * route.co2GramsPerTonKm) / 100,
+      ((freightKg / 1000) * route.distanceKm * route.co2GramsPerTonKm) / 100,
     ) / 10;
 
   const containerLike =
     routeId === "cn-rail" &&
-    shipment.chargeableKg >= (route.freight.containerLikeKgThreshold ?? 8000);
+    freightKg >= (route.freight.containerLikeKgThreshold ?? 8000);
 
   const riskSentenceRu = buildRiskSentence(routeId, row.delayClass, delay, terminalRange, queueHigh, containerLike, route.freight.containerLikeNote ?? "");
 
@@ -426,6 +526,7 @@ function quoteFor(
     feeKzt,
     freightKzt,
     queueIdleKzt,
+    queueHoursHigh: queueHigh,
     totalKzt,
     units,
     shelfCostPerUnit: shelf,
@@ -434,10 +535,17 @@ function quoteFor(
     verdict,
     verdictReasonRu: reasonRu,
     riskSentenceRu,
-    warnings: duty.warnings,
+    warnings: [...duty.warnings, ...extraWarnings],
     co2Kg,
     isWinner: false,
     containerLike,
+    terminalFairKzt,
+    terminalRangeUsd,
+    terminalKzt,
+    lastMileKzt,
+    brokerKzt,
+    freightToBorderKzt,
+    insuranceKzt,
   };
 }
 
@@ -482,7 +590,6 @@ export function computeLanded(
 ): LandedResult {
   const fx: FxRates = { ...fxFromAssumptions(), ...(overrides?.fx ?? {}) };
   const row = getCatalogRow(shipment.catalogRowId);
-  const routeOrder: RouteId[] = ["uz-truck", "cn-truck", "cn-rail"];
 
   const quotes = ROUTES.map((r) => quoteFor(shipment, r.id, fx, overrides)).filter(
     (q) => q.applicable,
@@ -522,6 +629,7 @@ export function computeLanded(
     winnerRouteId: winner?.routeId ?? null,
     computedAtIso: ASSUMPTIONS.asOf,
     asOf: ASSUMPTIONS.asOf,
+    fxUsed: fx,
   };
 }
 

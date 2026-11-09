@@ -12,6 +12,13 @@ export type DelayClass = "textile" | "home" | "produce" | "construction" | "elec
 export type Verdict = "SELLS" | "TIGHT" | "NO_SELL" | "BURN";
 export type DutyKind = "pct" | "combined" | "zero-with-origin";
 
+/**
+ * Состояние сертификата происхождения — это доказательство, а не обещание.
+ * none — сертификата нет; promised — поставщик пообещал (в расчёте консервативно
+ * берём резервный тариф); verified — СТ-1 в руках и проверен (только тогда 0%).
+ */
+export type OriginCertState = "none" | "promised" | "verified";
+
 export interface FxRates {
   usdKzt: number;
   eurKzt: number;
@@ -33,6 +40,9 @@ export interface CatalogRow {
   nameKz: string;
   tnved: string;
   originDefault: Origin;
+  /** true — классификация предварительная: код подтверждает брокер по образцу/составу. */
+  classificationProvisional?: boolean;
+  classificationNote?: string;
   duty: CatalogDuty;
   vatRatePct: number;
   excisePct: number;
@@ -53,13 +63,16 @@ export interface Shipment {
   origin: Origin;
   catalogRowId: string;
   pieces: number;
+  /** Фактический вес, кг. Пошлина по €/кг считается по нему. */
   chargeableKg: number;
+  /** Объём партии, м³ (если известен) — для объёмного веса фрахта. */
+  volumeM3?: number | null;
   goodsValue: number;
   currency: CurrencyCode;
   unitPrice?: number;
   incoterm: Incoterm;
   dapPlace?: string;
-  originCert: boolean;
+  originCertState: OriginCertState;
   insuranceOn: boolean;
   bazaarCeiling: number | null;
   targetMarginPct: number;
@@ -73,6 +86,7 @@ export type LineKey =
   | "insurance"
   | "customsValue"
   | "duty"
+  | "excise"
   | "fee"
   | "vat"
   | "terminal"
@@ -96,6 +110,8 @@ export interface WaterfallLine {
   ruleId?: string;
   rangeMinKzt?: number;
   rangeMaxKzt?: number;
+  /** «Справедливая» альтернатива (для терминальной лотереи — договорная ставка). */
+  fairKzt?: number;
 }
 
 export interface DutyResult {
@@ -107,7 +123,13 @@ export interface DutyResult {
 }
 
 export interface DutyWarning {
-  code: "NO_ORIGIN" | "TARIFF_EXPIRED" | "PHARMA_OUT_OF_SCOPE" | "NO_PREFERENCE_CHINA";
+  code:
+    | "NO_ORIGIN"
+    | "TARIFF_EXPIRED"
+    | "TARIFF_NOT_YET"
+    | "PHARMA_OUT_OF_SCOPE"
+    | "NO_PREFERENCE_CHINA"
+    | "POST_UNAVAILABLE";
   textRu: string;
 }
 
@@ -129,10 +151,13 @@ export interface RouteQuote {
   customsValueKzt: number;
   dutyKzt: number;
   vatKzt: number;
+  /** Дельта к миру 12% (сам «призрак» = vatKzt − это число). Имя оставлено ради совместимости снапшотов. */
   vatGhostKzt: number;
   feeKzt: number;
   freightKzt: number;
   queueIdleKzt: number;
+  /** Эффективная верхняя граница очереди, заложенная в расчёт (часы; 0 — не моделируется). */
+  queueHoursHigh: number;
   totalKzt: number;
   units: number;
   shelfCostPerUnit: number;
@@ -145,6 +170,14 @@ export interface RouteQuote {
   co2Kg: number;
   isWinner: boolean;
   containerLike: boolean;
+  /** Терминал: справедливая (договорная) доля, ₸ — и вилка в USD, если лотерея. */
+  terminalFairKzt: number | null;
+  terminalRangeUsd: [number, number] | null;
+  terminalKzt: number;
+  lastMileKzt: number;
+  brokerKzt: number;
+  freightToBorderKzt: number;
+  insuranceKzt: number;
 }
 
 export interface LandedResult {
@@ -154,6 +187,8 @@ export interface LandedResult {
   winnerRouteId: RouteId | null;
   computedAtIso: string;
   asOf: string;
+  /** Эффективные курсы, реально использованные в расчёте (включая «что-если»). */
+  fxUsed: FxRates;
 }
 
 export interface PreflightItem {
@@ -197,6 +232,36 @@ export interface PromiseRecord {
   excludedRu: string[];
   unitLabelRu: string;
   totalKzt: number;
+  /** Замороженные строки водопада — чтобы вскрытие сравнивало с тем, что реально обещали. */
+  freightKzt: number;
+  freightToBorderKzt: number;
+  insuranceKzt: number;
+  dutyKzt: number;
+  vatKzt: number;
+  terminalKzt: number;
+  queueIdleKzt: number;
+  brokerKzt: number;
+  lastMileKzt: number;
+  customsValueKzt: number;
+}
+
+/** Клиентское лицо обещания для расшаренной ссылки: только то, что видит
+ * покупатель. Без себестоимости, маржи, курсов и данных поставщика. */
+export interface PromiseClientView {
+  publicId: string;
+  version: number;
+  unitNameRu: string;
+  pieces: number;
+  unitKind: "piece" | "kg";
+  clientPrice: number;
+  unitLabelRu: string;
+  arrivalLowDays: number;
+  arrivalHighDays: number;
+  includedRu: string[];
+  excludedRu: string[];
+  createdAtIso: string;
+  validUntilIso: string;
+  fingerprint: string;
 }
 
 export interface InvoiceLine {
@@ -210,6 +275,7 @@ export interface InvoiceLine {
     | "fee"
     | "broker"
     | "lastMile"
+    | "queueIdle"
     | "total"
     | "unknown";
 }
@@ -235,6 +301,8 @@ export interface AutopsyFlag {
   textRu: string;
   amountKzt: number;
   lineLabel?: string;
+  /** Гипотеза причины — разговор с экспедитором, не обвинение. */
+  suggestedCauseRu?: string;
 }
 
 export interface AutopsyResult {

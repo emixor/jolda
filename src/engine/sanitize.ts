@@ -6,34 +6,35 @@
  * в вычисленном результате — иначе текст заменяется шаблонным.
  */
 import { CATALOG } from "./data";
-import type { Shipment } from "./types";
-
-/** Поля, которые модель МОЖЕТ заполнить при чтении сообщения поставщика. */
-const EXTRACT_WHITELIST: Array<keyof Shipment> = [
-  "description",
-  "origin",
-  "pieces",
-  "chargeableKg",
-  "goodsValue",
-  "currency",
-  "incoterm",
-  "originCert",
-  "bazaarCeiling",
-  "unitPrice",
-];
+import type { OriginCertState } from "./types";
 
 export interface ExtractDraft {
   description?: string;
   origin?: "CN" | "UZ";
   pieces?: number;
   chargeableKg?: number;
+  volumeM3?: number;
   goodsValue?: number;
   currency?: "KZT" | "USD" | "EUR" | "CNY" | "UZS";
   incoterm?: "EXW" | "FCA" | "DAP";
-  originCert?: boolean;
+  originCertState?: OriginCertState;
   bazaarCeiling?: number | null;
   unitPrice?: number;
   catalogRowId?: string;
+}
+
+const CERT_STATES: OriginCertState[] = ["none", "promised", "verified"];
+
+/**
+ * Десятично-безопасный парсер числа: «180.5 кг» — это 180,5, а не 1805;
+ * «1 200» и «1.200» — разряды; запятая — тоже десятичный разделитель.
+ */
+export function parseDecimalNumber(raw: string): number {
+  let s = raw.replace(/[\s\u00a0\u2009]/g, "");
+  // «1.234» / «1,234» с ровно тремя цифрами после разделителя — разряды
+  s = s.replace(/^(\d{1,3})[.,](\d{3})(?![.,\d])/, "$1$2");
+  s = s.replace(",", ".");
+  return Number(s);
 }
 
 /** Выбрасывает всё, чего нет в белом списке, и валидирует типы/диапазоны. */
@@ -52,6 +53,9 @@ export function sanitizeExtract(raw: unknown): ExtractDraft {
   if (typeof r.chargeableKg === "number" && Number.isFinite(r.chargeableKg)) {
     out.chargeableKg = Math.min(100_000, Math.max(0.1, Math.round(r.chargeableKg * 100) / 100));
   }
+  if (typeof r.volumeM3 === "number" && Number.isFinite(r.volumeM3) && r.volumeM3 > 0) {
+    out.volumeM3 = Math.min(10_000, Math.round(r.volumeM3 * 100) / 100);
+  }
   if (typeof r.goodsValue === "number" && Number.isFinite(r.goodsValue) && r.goodsValue >= 0) {
     out.goodsValue = Math.min(1_000_000_000, Math.round(r.goodsValue * 100) / 100);
   }
@@ -61,7 +65,13 @@ export function sanitizeExtract(raw: unknown): ExtractDraft {
   if (["EXW", "FCA", "DAP"].includes(r.incoterm as string)) {
     out.incoterm = r.incoterm as ExtractDraft["incoterm"];
   }
-  if (typeof r.originCert === "boolean") out.originCert = r.originCert;
+  // Сертификат — состояние доказательства, не булево «поверил на слово».
+  if (typeof r.originCertState === "string" && CERT_STATES.includes(r.originCertState as OriginCertState)) {
+    out.originCertState = r.originCertState as OriginCertState;
+  } else if (r.originCert === true) {
+    // Легаси-булево от модели: «сертификат есть» ≠ «проверен» — консервативно.
+    out.originCertState = "promised";
+  }
   if (typeof r.bazaarCeiling === "number" && Number.isFinite(r.bazaarCeiling)) {
     out.bazaarCeiling = Math.min(100_000_000, Math.max(0, Math.round(r.bazaarCeiling)));
   }
@@ -80,6 +90,7 @@ export function sanitizeExtract(raw: unknown): ExtractDraft {
  * Числовая верность: все числа в тексте модели должны найтись среди
  * «известных» чисел результата (после нормализации формата).
  * Не нашлось — текст выбрасывается, показываем шаблон.
+ * Порог: числа больше 99 обязаны существовать; проценты и даты — как есть.
  */
 export function isNumericallyFaithful(
   text: string,
@@ -124,10 +135,17 @@ export function deterministicExtract(text: string): ExtractDraft {
   if (/yiwu|ииу|китай|china|гуанчжоу|guangzhou|alibaba|1688|weixin|wechat/.test(t)) out.origin = "CN";
   if (/ташкент|tashkent|узбекистан|uzbek|самарканд|samarkand|бекабад|сум/.test(t)) out.origin = "UZ";
 
-  const pieces = t.match(/(\d[\d\s,.]*)\s*(?:pcs|шт|штук|пар)/);
-  if (pieces) out.pieces = Number(pieces[1].replace(/[\s,.]/g, ""));
-  const kg = t.match(/(\d[\d\s,.]*)\s*(?:kg|кг|килограмм)/);
-  if (kg) out.chargeableKg = Number(kg[1].replace(/[\s,.]/g, ""));
+  // Граница после единицы — lookahead, а не \b: кириллица не входит в \w,
+  // и «800 кг» с \b молча не матчилось бы.
+  const pieces = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:pcs|шт|штук|пар)(?![a-zа-яё])/);
+  if (pieces) out.pieces = parseDecimalNumber(pieces[1]);
+  const kg = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:kg|кг|килограмм)(?![a-zа-яё])/);
+  if (kg) out.chargeableKg = parseDecimalNumber(kg[1]);
+  const vol = t.match(/(\d[\d\s\u00a0\u2009.,]*)\s*(?:cbm|м3|м³|m3|куб)(?![a-zа-яё])/);
+  if (vol) {
+    const v = parseDecimalNumber(vol[1]);
+    if (Number.isFinite(v) && v > 0 && v < 1000) out.volumeM3 = Math.round(v * 100) / 100;
+  }
 
   if (/\bdap\b|dap\s/.test(t)) out.incoterm = "DAP";
   else if (/\bfca\b/.test(t)) out.incoterm = "FCA";
@@ -137,17 +155,17 @@ export function deterministicExtract(text: string): ExtractDraft {
   const yuan = t.match(/(\d[\d.,]*)\s*(?:yuan|юан|cny|rmb)\s*(?:\/|за)?\s*(pc|шт|кг|kg)?/);
   if (yuan) {
     out.currency = "CNY";
-    out.unitPrice = Number(yuan[1].replace(",", "."));
+    out.unitPrice = parseDecimalNumber(yuan[1]);
   }
   const usd = t.match(/\$?\s*(\d[\d.,]*)\s*(?:usd|долл|dollar|\/pc|за шт)/);
   if (usd) {
     out.currency = "USD";
-    out.unitPrice = Number(usd[1].replace(",", "."));
+    out.unitPrice = parseDecimalNumber(usd[1]);
   }
   const sum = t.match(/(\d[\d\s.,]*)\s*(?:сум|uzs|so'm|som)\s*(?:\/|за)?\s*(кг|kg|шт)?/);
   if (sum) {
     out.currency = "UZS";
-    out.unitPrice = Number(sum[1].replace(/[\s.]/g, "").replace(",", "."));
+    out.unitPrice = parseDecimalNumber(sum[1]);
   }
 
   if (out.unitPrice != null && out.pieces != null) {
@@ -157,7 +175,12 @@ export function deterministicExtract(text: string): ExtractDraft {
     out.pieces = out.chargeableKg;
   }
 
-  if (/сертификат.{0,20}(будет|есть)|ст-1|ct-1/.test(t)) out.originCert = true;
+  // Сертификат: «будет» — обещание; «есть/выдан/получен» — только тогда verified.
+  if (/сертификат.{0,30}(будет|сделаем|дадим|предостав|подгот)|ct-1 will|подготовим сертификат/.test(t)) {
+    out.originCertState = "promised";
+  } else if (/(ст-1|ct-1|сертификат).{0,40}(есть|выдан|получен|в руках|готов|прилага|ready|issued)/.test(t)) {
+    out.originCertState = "verified";
+  }
 
   return out;
 }

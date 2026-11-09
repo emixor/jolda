@@ -5,7 +5,7 @@
  * DAP — фрахт уже в цене поставщика, НЕ дублируем; но пошлина, НДС,
  * сбор и последняя миля — всё ещё наши. DAP — это не «под ключ».
  */
-import type { Incoterm, WaterfallLine } from "./types";
+import type { Incoterm } from "./types";
 
 export interface IncotermRule {
   /** Доля фрахта, входящая в таможенную стоимость (остальное — пост-очистка). */
@@ -45,17 +45,3 @@ export const INCOTERM_GLOSS_RU: Record<Incoterm, string> = {
   FCA: "поставщик передаёт перевозчику",
   DAP: "доставлено до места, но не растаможено",
 };
-
-/** Пометить строки, уже сидящие в цене поставщика. */
-export function markIncludedLines(lines: WaterfallLine[], incoterm: Incoterm): WaterfallLine[] {
-  const rule = INCOTERMS[incoterm];
-  return lines.map((l) => {
-    if (l.key === "freight" || l.key === "insurance") {
-      return { ...l, includedInGoods: rule.freightIncludedInGoods };
-    }
-    if (l.key === "terminal" || l.key === "queueIdle") {
-      return { ...l, includedInGoods: rule.terminalIncludedInGoods };
-    }
-    return l;
-  });
-}

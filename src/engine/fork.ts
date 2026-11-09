@@ -3,14 +3,16 @@
  * Модель может переупорядочить и объяснить, но НЕ вставить код, которого
  * нет в каталоге, и НЕ поменять ставки. Ничего не нашлось — просим выбрать
  * строку руками. Никогда не выдумываем 10-значный код.
+ *
+ * Все кандидаты считаются на ТАКОЙ ЖЕ таможенной стоимости, что и полка:
+ * товар + доля фрахта до границы по авто-маршруту (+ страховка), по инкотерму.
+ * Никаких фиксированных «306 USD» — при смене партии меняется и развилка.
  */
-import { CATALOG } from "./data";
+import { CATALOG, fxFromAssumptions, ASSUMPTIONS } from "./data";
 import type { CatalogRow, Shipment } from "./types";
 import { computeDuty } from "./duty";
 import { computeVat } from "./vat";
-import { convertToKzt, roundKzt } from "./money";
-import { fxFromAssumptions } from "./data";
-import { ASSUMPTIONS } from "./data";
+import { estimateCustomsValue } from "./landed";
 
 export interface ForkCandidate {
   row: CatalogRow;
@@ -36,8 +38,8 @@ function stem(word: string): string {
 export function forkCandidates(shipment: Shipment, limit = 3): ForkCandidate[] {
   const descWords = normalize(shipment.description).split(/\s+/).filter(Boolean).map(stem);
   const fx = fxFromAssumptions();
-  const goodsKzt = convertToKzt(shipment.goodsValue, shipment.currency, fx);
-  const routeCv = goodsKzt + roundKzt(306 * 0.85 * fx.usdKzt); // прикидка CV по авто-маршруту для сравнения кодов
+  // ТС — как в движке: авто-маршрут, инкотерм партии, страховка, объёмный вес.
+  const routeCv = estimateCustomsValue(shipment, "cn-truck", fx).cvKzt;
 
   const scored: ForkCandidate[] = [];
   for (const row of CATALOG) {
@@ -58,7 +60,7 @@ export function forkCandidates(shipment: Shipment, limit = 3): ForkCandidate[] {
     // Происхождение по умолчанию даёт маленький бонус — не решающий.
     if (row.originDefault === shipment.origin) score += 0.5;
 
-    const duty = computeDuty(row, shipment.origin, shipment.originCert, routeCv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
+    const duty = computeDuty(row, shipment.origin, shipment.originCertState, routeCv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
     const vat = computeVat(row.vatRatePct, routeCv, duty.dutyKzt, 0, 25950);
     scored.push({
       row,
@@ -103,10 +105,10 @@ export function prettyPercentContrast(
   if (!contrast) return null;
 
   const fx = fxFromAssumptions();
-  const goodsKzt = convertToKzt(shipment.goodsValue, shipment.currency, fx);
-  const cv = goodsKzt + roundKzt(306 * 0.85 * fx.usdKzt);
-  const currentDuty = computeDuty(current, shipment.origin, shipment.originCert, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
-  const contrastDuty = computeDuty(contrast, shipment.origin, shipment.originCert, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
+  // ТС — как в движке: авто-маршрут, инкотерм партии, страховка, объёмный вес.
+  const cv = estimateCustomsValue(shipment, "cn-truck", fx).cvKzt;
+  const currentDuty = computeDuty(current, shipment.origin, shipment.originCertState, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
+  const contrastDuty = computeDuty(contrast, shipment.origin, shipment.originCertState, cv, shipment.chargeableKg, fx, ASSUMPTIONS.asOf);
   const currentVat = computeVat(current.vatRatePct, cv, currentDuty.dutyKzt, 0, 25950);
   const contrastVat = computeVat(contrast.vatRatePct, cv, contrastDuty.dutyKzt, 0, 25950);
   const currentTax = currentDuty.dutyKzt + currentVat.vatKzt;

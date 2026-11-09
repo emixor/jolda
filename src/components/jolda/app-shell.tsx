@@ -1,13 +1,15 @@
 "use client";
 /**
  * Каркас: шапка с вордмарком и навигацией (одна страница, вклады внутри),
- * липкий подвал, ящик Жола. ?promise=ID открывает расшаренное обещание.
+ * липкий подвал, ящик Жола. ?promise=ID открывает расшаренное обещание
+ * (клиентское лицо с сервера — белый список полей, без её экономики).
+ * ?story= применяем ПОСЛЕ первого рендера — SSR и клиент совпадают.
  */
 import * as React from "react";
 import { useJolda, type ViewId } from "@/lib/store";
 import { getCopy, LOCALES } from "@/copy";
-import { ASSUMPTIONS, promiseClientText, formatValidUntil } from "@/engine";
-import type { PromiseRecord } from "@/engine/types";
+import { ASSUMPTIONS, formatValidUntil, getStory } from "@/engine";
+import type { PromiseClientView } from "@/engine/types";
 import { DeskView } from "./desk-view";
 import { CorridorView } from "./corridor-view";
 import { AutopsyView } from "./autopsy-view";
@@ -38,24 +40,35 @@ export function AppShell() {
   const setView = useJolda((s) => s.setView);
   const c = getCopy(locale);
 
-  const [shared, setShared] = React.useState<PromiseRecord | null>(null);
+  const [shared, setShared] = React.useState<{ view: PromiseClientView; text: string } | null>(null);
   const [sharedOpen, setSharedOpen] = React.useState(false);
 
   // ?promise=ID — расшаренное обещание (клиентское лицо, только чтение)
   React.useEffect(() => {
-    const pid = new URLSearchParams(window.location.search).get("promise");
-    if (!pid) return;
-    fetch(`/api/promises/${pid}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("not found"))))
-      .then((d) => {
-        if (d.promise) {
-          setShared(d.promise);
-          setSharedOpen(true);
-        }
-      })
-      .catch(() => {
-        /* тихо: демо живёт без сети */
-      });
+    const sp = new URLSearchParams(window.location.search);
+    const pid = sp.get("promise");
+    if (pid) {
+      fetch(`/api/promises/${pid}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("not found"))))
+        .then((d) => {
+          if (d.promise && d.text) {
+            setShared({ view: d.promise as PromiseClientView, text: String(d.text) });
+            setSharedOpen(true);
+          }
+        })
+        .catch(() => {
+          /* тихо: демо живёт без сети */
+        });
+      return;
+    }
+    // ?story= применяем после монтирования: без рассинхрона гидратации.
+    const storyId = sp.get("story");
+    if (storyId) {
+      const st = useJolda.getState();
+      if (st.storyId !== storyId && getStory(storyId)) {
+        st.loadStory(storyId);
+      }
+    }
   }, []);
 
   return (
@@ -136,25 +149,22 @@ export function AppShell() {
 
       <JolDrawer />
 
-      {/* Расшаренное обещание */}
+      {/* Расшаренное обещание — клиентское лицо с сервера */}
       <Dialog open={sharedOpen} onOpenChange={setSharedOpen}>
         <DialogContent className="bg-card border-line rounded-jolda max-w-md">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              Обещание {shared?.publicId ?? ""} <span className="stamp">расшарено</span>
+              Обещание {shared?.view.publicId ?? ""} <span className="stamp">по ссылке</span>
             </DialogTitle>
-            <DialogDescription className="text-[11px]">
+            <DialogDescription className="text-[11px] tnum">
               {shared
-                ? `Действительно до ${formatValidUntil(shared.validUntilIso)} · отпечаток ${shared.fingerprint}`
+                ? `Действительно до ${formatValidUntil(shared.view.validUntilIso)} · отпечаток ${shared.view.fingerprint}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
           {shared && (
             <div className="text-sm leading-relaxed whitespace-pre-line">
-              {promiseClientText(
-                shared,
-                shared.catalogRow.nameRu,
-              )}
+              {shared.text}
             </div>
           )}
         </DialogContent>

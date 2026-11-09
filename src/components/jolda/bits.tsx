@@ -50,6 +50,7 @@ const STATUS_LABEL: Record<string, string> = {
 /**
  * Тихий чип источника рядом с числом. UNVERIFIED — серый штрихованный
  * бейдж. Клик — провенанс: значение, дата, ссылка, статус.
+ * Поиск правила — по ВНУТРЕННЕМУ id («kz.vat.standard»), ключи реестра — camelCase.
  */
 export function SourceChip({
   ruleId,
@@ -60,7 +61,7 @@ export function SourceChip({
   text?: string;
   className?: string;
 }) {
-  const rule = (RULES as Record<string, (typeof RULES)[RuleId]>)[ruleId];
+  const rule = Object.values(RULES).find((r) => r.id === ruleId);
   const source = rule ? getSource(rule.sourceId) : undefined;
   if (!rule || !source) return null;
   const unverified = rule.status === "UNVERIFIED";

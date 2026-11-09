@@ -51,11 +51,11 @@ export function RouteCards({
   );
 }
 
-export function winnerBadgeLabel(verdict: string, c: { routes: { winnerBadge: string } }): string {
+export function winnerBadgeLabel(verdict: string, c: { routes: { winnerBadge: string; winnerBadgeBurn: string; winnerBadgeBestBad: string } }): string {
   // Печать «эта полка живая» — только когда полка действительно живая.
   if (verdict === "SELLS" || verdict === "TIGHT") return c.routes.winnerBadge;
-  if (verdict === "BURN") return "лучший вариант — сгорает";
-  return "лучший из плохих";
+  if (verdict === "BURN") return c.routes.winnerBadgeBurn;
+  return c.routes.winnerBadgeBestBad;
 }
 
 function RouteCard({
@@ -91,15 +91,15 @@ function RouteCard({
       aria-label={route.nameRu}
     >
       {quote.isWinner && (
-        <span className="stamp absolute top-0 right-0 m-3 bg-paper">
+        <span className="stamp absolute top-0 right-0 m-3 bg-paper text-center leading-tight max-w-[7rem] sm:max-w-[10rem]">
           {winnerBadgeLabel(quote.verdict, c)}
         </span>
       )}
 
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         {/* Полка — самое громкое */}
-        <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wide text-ink-soft">{route.nameRu}</p>
+        <div className="min-w-0 max-w-full sm:max-w-[calc(100%-10rem)]">
+          <p className="text-[11px] uppercase tracking-wide text-ink-soft pr-32 sm:pr-28">{route.nameRu}</p>
           <div className="flex items-baseline gap-2 mt-1">
             <span
               className="shelf-price text-[clamp(2.4rem,9vw,3.6rem)]"
@@ -134,9 +134,9 @@ function RouteCard({
             <dd className="tnum">{formatArrival(quote.eta.lowDays, quote.eta.highDays)}</dd>
           </div>
           <div className="flex justify-end gap-2">
-            <dt className="text-ink-soft">{c.routes.eta}</dt>
+            <dt className="text-ink-soft">{c.routes.eta} · {c.routes.median}</dt>
             <dd className="tnum text-ink-soft">
-              {quote.eta.p10Days} · {quote.eta.p50Days} · {quote.eta.p90Days} {c.routes.days}
+              {quote.eta.p50Days} {c.routes.days}
             </dd>
           </div>
         </dl>
@@ -148,10 +148,11 @@ function RouteCard({
       </p>
 
       {/* Терминальная лотерея отдельно, если вилка */}
-      {quote.routeId === "cn-rail" && (
+      {quote.routeId === "cn-rail" && quote.terminalFairKzt != null && (
         <p className="mt-1.5 text-xs">
           <span className="text-risk font-semibold">{c.routes.terminalLottery}:</span>{" "}
-          в полку положен верх вилки — середина это «если повезёт».
+          в полку положен верх вилки — середина это «если повезёт». {c.routes.terminalFair}{" "}
+          <span className="tnum font-semibold">{formatKzt(quote.terminalFairKzt)}</span>.
         </p>
       )}
 
@@ -182,7 +183,11 @@ function RouteCard({
               key={w.code}
               className={cn(
                 "text-xs pl-2.5 border-l-2",
-                w.code === "NO_ORIGIN" || w.code === "TARIFF_EXPIRED" || w.code === "PHARMA_OUT_OF_SCOPE"
+                w.code === "NO_ORIGIN" ||
+                  w.code === "TARIFF_EXPIRED" ||
+                  w.code === "TARIFF_NOT_YET" ||
+                  w.code === "PHARMA_OUT_OF_SCOPE" ||
+                  w.code === "POST_UNAVAILABLE"
                   ? "border-risk text-risk"
                   : "border-ink-soft text-ink-soft",
               )}

@@ -2,6 +2,11 @@
 /**
  * Жол — помощник с землей под ногами: отвечает только на основе расчёта
  * на экране. Модель недоступна — отвечает заготовками, цифры те же.
+ *
+ * Контекст — ПОПОКОРИДОРНО (полка, фрахт, терминал, НДС, последняя миля),
+ * а не только победитель: иначе модель «не знает», чем маршруты различаются,
+ * и выдумывает «одинаковы». Заготовка движка уходит на сервер как черновик:
+ * модель может только перефразировать её — не поменять ни цифры.
  */
 import * as React from "react";
 import { useJolda, whatIfOverrides } from "@/lib/store";
@@ -10,7 +15,7 @@ import { computeLanded, computePreflight, formatKzt } from "@/engine";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Send, X } from "lucide-react";
+import { Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Msg {
@@ -24,30 +29,32 @@ function buildContextSummary(): string {
   const landed = computeLanded(s.shipment, whatIfOverrides(s.whatIf));
   const winner = landed.quotes.find((q) => q.isWinner);
   const preflight = computePreflight(s.shipment);
+  const certLabel =
+    s.shipment.originCertState === "verified"
+      ? "получен и проверен"
+      : s.shipment.originCertState === "promised"
+        ? "обещан поставщиком (не даёт 0%)"
+        : "нет";
   const lines = [
     `История: ${s.shipment.storyId ?? "своя"}. Товар: ${landed.catalogRow.nameRu} (${landed.catalogRow.tnved}).`,
-    `Происхождение: ${s.shipment.origin}, инкотерм: ${s.shipment.incoterm}, сертификат: ${s.shipment.originCert ? "есть" : "нет"}.`,
-    `Партия: ${s.shipment.pieces} ед, ${s.shipment.chargeableKg} кг, товар ${s.shipment.goodsValue} ${s.shipment.currency}.`,
-    ...landed.quotes.map(
-      (q) =>
-        `Маршрут ${q.routeId}${q.postId ? `/${q.postId}` : ""}: полка ${q.shelfCostPerUnit} ₸, цена с маржой ${q.suggestedPrice} ₸, фрахт ${q.freightKzt} ₸, вердикт ${q.verdict}${q.isWinner ? " (победитель)" : ""}.`,
-    ),
+    `Происхождение: ${s.shipment.origin}, инкотерм: ${s.shipment.incoterm}, сертификат: ${certLabel}.`,
+    `Партия: ${s.shipment.pieces} ед, ${s.shipment.chargeableKg} кг${s.shipment.volumeM3 ? `, ${s.shipment.volumeM3} м³` : ""}, товар ${s.shipment.goodsValue} ${s.shipment.currency}.`,
+    ...landed.quotes.map((q) => {
+      const wf = q.waterfall
+        .filter((l) => !l.includedInGoods && l.key !== "customsValue")
+        .map((l) => `${l.key}=${l.amountKzt}`)
+        .join(", ");
+      return `Маршрут ${q.routeId}${q.postId ? `/${q.postId}` : ""}: полка ${q.shelfCostPerUnit} ₸, цена с маржой ${q.suggestedPrice} ₸, фрахт ${q.freightKzt} ₸, вердикт ${q.verdict}${q.isWinner ? " (победитель)" : ""}. Водопад: ${wf}. НДС-дельта к 12%: ${q.vatGhostKzt} ₸. ETA P10/P50/P90: ${q.eta.p10Days}/${q.eta.p50Days}/${q.eta.p90Days} дн.`;
+    }),
   ];
   if (winner) {
-    lines.push(
-      `Водопад победителя: ${winner.waterfall
-        .filter((l) => !l.includedInGoods)
-        .map((l) => `${l.key}=${l.amountKzt}`)
-        .join(", ")}.`,
-      `НДС-дельта к 12% (ложь старой таблицы): ${winner.vatGhostKzt} ₸.`,
-    );
+    lines.push(`Победитель по полке: ${winner.routeId}.`);
   }
   lines.push(
     `Префлайт: ${preflight.items.length} пунктов, блокирующих ${preflight.blockingCount}.`,
     `Потолок базара: ${s.shipment.bazaarCeiling ?? "не задан"} ₸, маржа ${s.shipment.targetMarginPct}%.`,
   );
-  const flags = s.promises.length;
-  lines.push(`Обещаний в архиве: ${flags}.`);
+  lines.push(`Обещаний в архиве: ${s.promises.length}.`);
   return lines.join("\n");
 }
 
@@ -60,7 +67,9 @@ function templateAnswer(question: string): string {
   const loser = landed.quotes.find((x) => x.routeId === "cn-rail");
 
   if (/фрахт|дешев|ж\/д|жд|рейс/.test(q) && winner && loser && loser.freightKzt < winner.freightKzt) {
-    return `Ж/д фрахт дешевле (${formatKzt(loser.freightKzt)} против ${formatKzt(winner.freightKzt)}), но полка дороже: ${formatKzt(loser.shelfCostPerUnit)} против ${formatKzt(winner.shelfCostPerUnit)} за единицу. Терминальная вилка Достыка (верх вилки в полке) и НДС 16% разворачивают итог. Смотрите водопад в карточке ж/д.`;
+    const loserTerminal = loser.waterfall.find((l) => l.key === "terminal")?.amountKzt ?? 0;
+    const winnerTerminal = winner.waterfall.find((l) => l.key === "terminal")?.amountKzt ?? 0;
+    return `Ж/д фрахт дешевле (${formatKzt(loser.freightKzt)} против ${formatKzt(winner.freightKzt)}), но полка дороже: ${formatKzt(loser.shelfCostPerUnit)} против ${formatKzt(winner.shelfCostPerUnit)} за единицу. Разворачивают итог две строки: терминальная лотерея Достыка (${formatKzt(loserTerminal)} на ж/д против ${formatKzt(winnerTerminal)} на авто) и НДС 16% с более высокой базы. Специфическая пошлина одинакова — килограммы те же. Водопад в карточке ж/д показывает это построчно.`;
   }
   if (/префлайт|документ|останов|фур/.test(q)) {
     const preflight = computePreflight(s.shipment);
@@ -69,7 +78,7 @@ function templateAnswer(question: string): string {
   if (/счёт|вскрыт|подвину|призрак/.test(q)) {
     const last = s.promises[0];
     if (!last) return `Пока нет замороженных обещаний. Заморозьте обещание на Столе — потом счёт экспедитора можно будет разобрать построчно: призраки, перевес, несходящийся итог.`;
-    return `Последнее обещание ${last.publicId} (отпечаток ${last.fingerprint}). Откройте «Вскрытие», выберите его и вставьте счёт. Диф детерминирован: призраки красным, терминал сверх обещанного, вес +3%, итог против суммы строк.`;
+    return `Последнее обещание ${last.publicId} (отпечаток ${last.fingerprint}). Откройте «Вскрытие», выберите его и вставьте счёт. Расхождение считает движок, по строкам: призраки красным, терминал сверх обещанного, вес +3%, итог против суммы строк.`;
   }
   if (/полка|почему|вердикт|прода/.test(q) && winner) {
     return `Полка победителя: ${formatKzt(winner.shelfCostPerUnit)} за единицу, вердикт «${winner.verdict}». ${winner.verdictReasonRu} Водопад раскрывает каждую строку с формулой.`;
@@ -108,6 +117,8 @@ export function JolDrawer() {
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
     setBusy(true);
+    // Черновик от движка — истина в последней инстанции для этого вопроса.
+    const template = templateAnswer(question);
     try {
       const res = await fetch("/api/ai/jol", {
         method: "POST",
@@ -116,6 +127,7 @@ export function JolDrawer() {
           question,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
           context: buildContextSummary(),
+          template,
         }),
       });
       if (!res.ok) throw new Error();
@@ -127,7 +139,7 @@ export function JolDrawer() {
       throw new Error();
     } catch {
       // Офлайн: заготовка, цифры те же. Жюри не видит ошибок.
-      setMessages((m) => [...m, { role: "assistant", text: templateAnswer(question) }]);
+      setMessages((m) => [...m, { role: "assistant", text: template }]);
     } finally {
       setBusy(false);
     }
@@ -135,18 +147,19 @@ export function JolDrawer() {
 
   return (
     <>
-      {/* Кнопка вызова */}
+      {/* Кнопка вызова — со словом, не голая буква */}
       <button
         type="button"
         onClick={() => toggleJol(true)}
         aria-label={c.jol.title}
         className={cn(
-          "fixed bottom-20 right-4 sm:bottom-24 z-40 h-12 w-12 rounded-full bg-ink text-paper shadow-lg",
-          "flex items-center justify-center hover:bg-ink/90 transition-transform hover:scale-105",
+          "fixed bottom-20 right-4 sm:bottom-24 z-40 h-12 px-5 rounded-full bg-ink text-paper shadow-lg",
+          "flex items-center justify-center gap-2 hover:bg-ink/90 transition-transform hover:scale-105",
           open && "hidden",
         )}
       >
-        <span className="wordmark text-sm">Ж</span>
+        <span className="wordmark text-sm">ЖОЛ</span>
+        <span className="size-1.5 rounded-full bg-saffron" aria-hidden />
       </button>
 
       <Sheet open={open} onOpenChange={(o) => toggleJol(o)}>

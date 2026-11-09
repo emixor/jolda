@@ -91,6 +91,16 @@ export const RULES = {
     status: "VERIFIED_SECONDARY",
     note: "15% от ТС, но не менее €1,50–2,25/кг по кодам. Правило восьми дней от даты хакатона.",
   } as Rule,
+  customsValueConstruction: {
+    id: "eaeu.customs.value",
+    titleRu: "Таможенная стоимость: товар + фрахт до границы ЕАЭС + страховка",
+    value: 1,
+    unit: "bool",
+    effectiveFrom: "2018-01-01",
+    sourceId: "eaeu-customs-value",
+    status: "VERIFIED_SECONDARY",
+    note: "Метод по стоимости сделки: ТС = цена товара + транспорт до места прибытия на таможенную территорию + страховка. Внутренняя доставка после очистки в ТС не входит.",
+  } as Rule,
   cisFtaUz: {
     id: "cis.fta.uz",
     titleRu: "ЗСТ СНГ: Узбекистан, с сертификатом СТ-1 — 0%",
@@ -109,7 +119,7 @@ export const RULES = {
     effectiveFrom: "2019-01-01",
     sourceId: "eaeu-china-no-pref",
     status: "VERIFIED_SECONDARY",
-    note: "Китайская скидки по преференции не даёт. Никогда.",
+    note: "Китайская поставка скидки по преференции не даёт. Никогда.",
   } as Rule,
   nbkBaseRate: {
     id: "kz.deferral.rate",

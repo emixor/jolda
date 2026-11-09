@@ -106,15 +106,36 @@ export function computePreflight(shipment: Shipment): PreflightResult {
   if (shipment.origin === "UZ") {
     items.push({ ...DOC_DEFS["queue-slot"], sourceCatalogDoc: "corridor" });
   }
-  // Блокирующий NO_ORIGIN, если нулевая пошлина зависит от сертификата, а его нет
-  if (row.duty.kind === "zero-with-origin" && shipment.origin === "UZ" && !shipment.originCert) {
+  // Сертификат происхождения: строгое следствие состояния доказательства.
+  // «Есть в префлайте» — это В РУКАХ И ПРОВЕРЕН; «обещан» остаётся блокирующим,
+  // потому что полка посчитана по резервному тарифу — это и есть цена вопроса.
+  if (row.duty.kind === "zero-with-origin" && shipment.origin === "UZ" && shipment.originCertState !== "verified") {
+    const idx = items.findIndex((i) => i.code === "origin-cert");
+    if (idx >= 0) {
+      if (shipment.originCertState === "promised") {
+        items[idx] = {
+          ...items[idx],
+          severity: "blocking",
+          hintRu:
+            "Сертификат ОБЕЩАН, но не получен: полка уже посчитана по резервному тарифу 5%. В руках проверенный СТ-1 до выезда снимет пошлину — это цена этого документа.",
+        };
+      } else {
+        items[idx] = {
+          ...items[idx],
+          severity: "blocking",
+          hintRu:
+            "НЕТ СЕРТИФИКАТА — пошлина может стать ненулевой. Мы уже пересчитали полку по резервному тарифу. Получите СТ-1 до выезда.",
+        };
+      }
+    }
+  } else if (row.duty.kind === "zero-with-origin" && shipment.origin === "UZ" && shipment.originCertState === "verified") {
     const idx = items.findIndex((i) => i.code === "origin-cert");
     if (idx >= 0) {
       items[idx] = {
         ...items[idx],
-        severity: "blocking",
+        severity: "info",
         hintRu:
-          "НЕТ СЕРТИФИКАТА — пошлина может стать ненулевой. Мы уже пересчитали полку по резервному тарифу. Получите СТ-1 до выезда.",
+          "СТ-1 получен и проверен — пошлина 0%. Статус самого правила ЗСТ СНГ — не проверено по первоисточнику, брокер подтверждает.",
       };
     }
   }
