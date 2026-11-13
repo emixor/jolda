@@ -31,6 +31,11 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { FileSearch, Ghost, Sparkles, TriangleAlert } from "lucide-react";
+import { useUpload, FileDropZone } from "./file-attach";
+import { getDocsCopy } from "@/copy/docs";
+import { invoiceTextFromUpload } from "@/lib/docs-client";
+import type { FileDetailDTO } from "@/lib/files/types";
+import { humanSize } from "@/lib/files/types";
 
 export function AutopsyView() {
   const locale = useJolda((s) => s.locale);
@@ -46,6 +51,56 @@ export function AutopsyView() {
   const [result, setResult] = React.useState<AutopsyResult | null>(null);
   const [modelText, setModelText] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+
+  // Файл → текст счёта: фото PDF-счёта из WhatsApp проходит тот же движок.
+  const dc = getDocsCopy(locale);
+  const { uploading, uploadFile } = useUpload();
+  const [detailBusy, setDetailBusy] = React.useState(false);
+  const fileBusy = uploading || detailBusy;
+
+  const onInvoiceFile = async (f: File) => {
+    const uploaded = await uploadFile(f, locale);
+    if (!uploaded) {
+      // Ошибка загрузки: покажем и в тосте этого экрана (сеть/лимит/формат).
+      toast({
+        title: dc.autopsyFileFailed,
+        description: dc.autopsyFileFailedDesc,
+        variant: "destructive",
+      });
+      return;
+    }
+    setDetailBusy(true);
+    try {
+      const res = await fetch(`/api/files/${uploaded.id}`);
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      const outcome = invoiceTextFromUpload(data.file as FileDetailDTO);
+      if (outcome.ok) {
+        setInvoiceText(outcome.text);
+        toast({
+          title: dc.autopsyFileRead,
+          description: `${uploaded.filename} · ${humanSize(uploaded.sizeBytes)}`,
+        });
+      } else {
+        toast({
+          title: outcome.reason === "failed" ? dc.autopsyFileFailed : dc.autopsyFileEmpty,
+          description:
+            outcome.reason === "failed"
+              ? (data.file as FileDetailDTO).error ?? dc.autopsyFileFailedDesc
+              : dc.autopsyFileEmptyDesc,
+          variant: "destructive",
+        });
+      }
+    } catch {
+      toast({
+        title: dc.autopsyFileFailed,
+        description: dc.autopsyFileFailedDesc,
+        variant: "destructive",
+      });
+    } finally {
+      setDetailBusy(false);
+    }
+  };
 
   const promise: PromiseRecord | undefined =
     promises.find((p) => p.publicId === selectedId) ?? promises[0];
@@ -164,6 +219,7 @@ export function AutopsyView() {
                 </Label>
                 <span className="stamp !text-[10px]">{c.autopsyView.demoFile}</span>
               </div>
+              <FileDropZone compact locale={locale} busy={fileBusy} onFile={onInvoiceFile} />
               <Textarea
                 id="invoice-text"
                 value={invoiceText}

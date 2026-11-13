@@ -15,11 +15,33 @@ import {
 import type { PromiseRecord } from "@/engine/types";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { PageTitle } from "./bits";
+import { getDocsCopy } from "@/copy/docs";
+import { getFilesCopy } from "@/copy/files";
+import { askEventPayload, formatDateRu, sortFilesForLibrary } from "@/lib/docs-client";
+import type { FileDTO } from "@/lib/files/types";
+import { humanSize } from "@/lib/files/types";
+import { PageTitle, SectionTitle } from "./bits";
 import { FxGuardBlock } from "./fx-guard-block";
 import { LedgerStrip } from "./ledger-strip";
+import {
+  FileIcon,
+  FilePreview,
+  FileStatusDot,
+  categoryLabel,
+  fileStatusLabel,
+} from "./file-attach";
 import { Button } from "@/components/ui/button";
-import { Trash2, FileSearch, Check, Download, Activity } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Trash2, FileSearch, Check, Download, Activity, ChevronDown, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 
@@ -93,6 +115,7 @@ export function ArchiveView() {
         <p className="text-sm text-ink-soft bg-card border border-dashed border-line rounded-jolda p-4">
           {c.archive.empty}
         </p>
+        <DocumentsPanel />
       </div>
     );
   }
@@ -186,6 +209,9 @@ export function ArchiveView() {
         <Check className="size-3.5 text-good shrink-0" />
         {c.archive.immutableNote}
       </p>
+
+      {/* Библиотека документов: файлы из Вскрытия и чата Жола */}
+      <DocumentsPanel />
     </div>
   );
 }
@@ -195,6 +221,185 @@ const DRIFT_STYLE: Record<ReplayResult["status"], string> = {
   AT_RISK: "bg-saffron/15 border-saffron/50 text-ink",
   DEAD: "bg-risk-soft/70 border-risk/40 text-risk",
 };
+
+/**
+ * Библиотека документов: всё, что импортёр получил файлом и загрузил в JOLDA —
+ * на Вскрытии или в чате Жола. Превью внутри, скачивание, вопрос Жолу,
+ * удаление с подтверждением. Список грузится на монтирование и живёт
+ * после мутаций — архив обещаний не трогаем.
+ */
+function DocumentsPanel() {
+  const locale = useJolda((s) => s.locale);
+  const dc = getDocsCopy(locale);
+  const fc = getFilesCopy(locale);
+  // null — ещё грузим; после — сортированный список (может быть пустым).
+  const [files, setFiles] = React.useState<FileDTO[] | null>(null);
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<FileDTO | null>(null);
+
+  const load = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/files");
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      setFiles(Array.isArray(data.files) ? sortFilesForLibrary(data.files) : []);
+    } catch {
+      setFiles([]); // тихо: библиотека — обогащение, архив живёт и без неё
+    }
+  }, []);
+
+  React.useEffect(() => {
+    load();
+  }, [load]);
+
+  /** Контракт чата Жола: событие с вопросом и вложением + открытый ящик. */
+  const askZhol = (file: FileDTO) => {
+    window.dispatchEvent(
+      new CustomEvent("jolda:ask", { detail: askEventPayload(file) }),
+    );
+    useJolda.getState().toggleJol(true);
+  };
+
+  const confirmDelete = async () => {
+    const file = pendingDelete;
+    setPendingDelete(null);
+    if (!file) return;
+    try {
+      const res = await fetch(`/api/files/${file.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("bad status");
+      setFiles((prev) => (prev ? prev.filter((f) => f.id !== file.id) : prev));
+      if (expandedId === file.id) setExpandedId(null);
+      toast({ title: dc.docsDeletedToast });
+    } catch {
+      toast({ title: dc.docsDeleteFailedToast, variant: "destructive" });
+    }
+  };
+
+  return (
+    <section aria-label={dc.docsTitle} className="mt-6">
+      <SectionTitle
+        right={
+          files != null && files.length > 0 ? (
+            <span className="stamp !text-[10px] tnum">{files.length}</span>
+          ) : undefined
+        }
+      >
+        {dc.docsTitle}
+      </SectionTitle>
+
+      {files == null ? (
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1].map((i) => (
+            <div key={i} className="bg-card border border-line rounded-jolda p-3">
+              <div className="h-4 w-2/3 rounded bg-accent animate-pulse" />
+              <div className="mt-2 h-3 w-1/3 rounded bg-accent animate-pulse" />
+            </div>
+          ))}
+        </div>
+      ) : files.length === 0 ? (
+        <p className="text-sm text-ink-soft bg-card border border-dashed border-line rounded-jolda p-4">
+          {dc.docsEmpty}
+        </p>
+      ) : (
+        <ul className="max-h-96 overflow-y-auto jolda-scroll space-y-2 pr-0.5">
+          {files.map((f) => {
+            const open = expandedId === f.id;
+            return (
+              <li key={f.id} className="bg-card border border-line rounded-jolda overflow-hidden rise-in">
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(open ? null : f.id)}
+                  aria-expanded={open}
+                  className="w-full flex items-center gap-2.5 p-3 text-left min-h-11 hover:bg-accent/60 transition-colors"
+                >
+                  <FileIcon category={f.category} className="size-4 shrink-0 text-ink-soft" />
+                  <span className="hidden sm:inline text-[11px] text-ink-soft shrink-0">
+                    {categoryLabel(fc, f.category)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium leading-snug">
+                      {f.filename}
+                    </span>
+                    <span className="block text-[11px] text-ink-soft tnum">
+                      {humanSize(f.sizeBytes)} · {formatDateRu(f.createdAt)}
+                      {f.pages != null ? ` · ${f.pages} ${fc.pages}` : ""}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0 text-[11px] text-ink-soft whitespace-nowrap">
+                    <FileStatusDot status={f.status} />
+                    <span className="hidden sm:inline">{fileStatusLabel(fc, f.status)}</span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "size-4 shrink-0 text-ink-soft transition-transform",
+                      open && "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+                {open && (
+                  <div className="border-t border-line p-3 space-y-3 rise-in">
+                    <FilePreview file={f} locale={locale} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-9 text-xs border-line bg-transparent hover:bg-accent"
+                      >
+                        <a href={`/api/files/${f.id}/content`} download={f.filename}>
+                          <Download className="size-3.5" /> {fc.download}
+                        </a>
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-9 text-xs bg-ink text-paper hover:bg-ink/90"
+                        onClick={() => askZhol(f)}
+                      >
+                        <MessageCircle className="size-3.5" /> {dc.docsAsk}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 text-xs border-line bg-transparent hover:bg-accent text-risk"
+                        onClick={() => setPendingDelete(f)}
+                      >
+                        <Trash2 className="size-3.5" /> {fc.delete}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Подтверждение удаления — одно на панель, для файла в pendingDelete */}
+      <AlertDialog open={pendingDelete != null} onOpenChange={(o) => !o && setPendingDelete(null)}>
+        <AlertDialogContent className="bg-card border-line rounded-jolda max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold">{dc.docsDeleteTitle}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">
+              {dc.docsDeleteDesc.replace("{name}", pendingDelete?.filename ?? "")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="h-10 text-[13px] border-line bg-transparent">
+              {dc.docsDeleteCancel}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="h-10 text-[13px] bg-ink text-paper hover:bg-ink/90"
+              onClick={confirmDelete}
+            >
+              {dc.docsDeleteConfirm}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
 
 /** Дрейф-монитор: пересчёт обещания сегодняшними правилами и курсом.
  *  Сворачивается до статуса; раскрывается в посточную дельту. */

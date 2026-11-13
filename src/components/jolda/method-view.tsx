@@ -24,7 +24,16 @@ import { RULES } from "@/data/rules";
 import { SOURCES } from "@/data/sources";
 import { useJolda } from "@/lib/store";
 import { getCopy } from "@/copy";
-import { PageTitle, SectionTitle } from "./bits";
+import { getDocsCopy } from "@/copy/docs";
+import {
+  collapseFacts,
+  factCategoryLabel,
+  factRowLine,
+  formatDateRu,
+  groupFacts,
+} from "@/lib/docs-client";
+import type { VerifiedFact } from "@/lib/facts";
+import { PageTitle, SectionTitle, SourceChip } from "./bits";
 import { cn } from "@/lib/utils";
 import { Hourglass } from "lucide-react";
 
@@ -211,6 +220,9 @@ export function MethodView() {
         </p>
       </section>
 
+      {/* Проверенные факты: курсы, ставки, коридоры — с источником и датой */}
+      <VerifiedFactsSection />
+
       <p className="text-xs text-ink-soft border-t border-line pt-4">{c.method.disclaimer}</p>
     </div>
   );
@@ -242,6 +254,143 @@ function FormulaCard({
         <p className="text-xs text-ink-soft mt-2.5 leading-relaxed">{conclusion}</p>
       )}
     </article>
+  );
+}
+
+/** Категория фактов: первые три видны, остальные — за «ещё N». */
+function FactCategoryCard({
+  category,
+  facts,
+}: {
+  category: string;
+  facts: VerifiedFact[];
+}) {
+  const locale = useJolda((s) => s.locale);
+  const dc = getDocsCopy(locale);
+  const [expanded, setExpanded] = React.useState(false);
+  const { visible, hiddenCount } = collapseFacts(facts, 3);
+  const shown = expanded ? facts : visible;
+
+  return (
+    <article className="bg-card border border-line rounded-jolda px-3.5">
+      <p className="pt-3 text-[11px] font-bold uppercase tracking-wide text-ink-soft">
+        {factCategoryLabel(dc, category)} · {facts.length}
+      </p>
+      <ul className="divide-y divide-line">
+        {shown.map((f) => (
+          <li key={f.key} className="py-2.5" title={factRowLine(f)}>
+            {/* Метка — значение единица: одна строка-проза, переносится на любом экране */}
+            <p className="text-[13px] leading-snug">
+              <span className="text-ink-soft">{f.labelRu}</span>
+              {" — "}
+              <span className="font-semibold tnum">{f.value}</span>
+              {f.unit ? <span className="text-ink-soft"> {f.unit}</span> : null}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <SourceChip
+                external={{ name: f.sourceName, url: f.sourceUrl, date: f.asOf }}
+                className="max-w-full truncate"
+              />
+              {f.countryCode && (
+                <span className="stamp !text-[9px] !px-1.5">{f.countryCode}</span>
+              )}
+            </div>
+            {f.noteRu && (
+              <p className="mt-1 text-[11px] text-ink-soft leading-snug">{f.noteRu}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          className="w-full text-left py-2.5 text-xs text-ink-soft hover:text-ink transition-colors"
+        >
+          {expanded ? dc.factsLess : dc.factsMore.replace("{n}", String(hiddenCount))}
+        </button>
+      )}
+    </article>
+  );
+}
+
+/**
+ * Проверенные факты: курсы, ставки, сроки коридоров — у каждой цифры
+ * источник и дата проверки. Один запрос на монтирование; сбой — секция
+ * молча прячется: герои страницы — формулы, факты — обогащение.
+ */
+function VerifiedFactsSection() {
+  const locale = useJolda((s) => s.locale);
+  const dc = getDocsCopy(locale);
+  const [state, setState] = React.useState<{
+    loading: boolean;
+    asOf: string;
+    facts: VerifiedFact[];
+  }>({ loading: true, asOf: "", facts: [] });
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch("/api/facts")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad status"))))
+      .then((d: { asOf?: unknown; facts?: unknown }) => {
+        if (!alive) return;
+        if (d && Array.isArray(d.facts) && d.facts.length > 0) {
+          setState({
+            loading: false,
+            asOf: typeof d.asOf === "string" ? d.asOf : "",
+            facts: d.facts as VerifiedFact[],
+          });
+        } else {
+          setState({ loading: false, asOf: "", facts: [] });
+        }
+      })
+      .catch(() => {
+        if (alive) setState({ loading: false, asOf: "", facts: [] });
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (state.loading) {
+    return (
+      <section aria-label={dc.factsTitle}>
+        <SectionTitle>{dc.factsTitle}</SectionTitle>
+        <div className="space-y-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="bg-card border border-line rounded-jolda p-4">
+              <div className="h-3 w-28 rounded bg-accent animate-pulse" />
+              <div className="mt-3 h-3 w-full rounded bg-accent animate-pulse" />
+              <div className="mt-2 h-3 w-2/3 rounded bg-accent animate-pulse" />
+            </div>
+          ))}
+        </div>
+        <p className="sr-only">{dc.factsLoading}</p>
+      </section>
+    );
+  }
+
+  // Тихо: без фактов страница остаётся полноценной — формулы выше.
+  if (state.facts.length === 0) return null;
+
+  const groups = groupFacts(state.facts);
+
+  return (
+    <section aria-label={dc.factsTitle}>
+      <SectionTitle>{dc.factsTitle}</SectionTitle>
+      <p className="mb-3 text-xs text-ink-soft tnum">
+        {dc.factsAsOfLine
+          .replace("{asOf}", formatDateRu(state.asOf))
+          .replace("{n}", String(state.facts.length))}
+      </p>
+      <div className="space-y-3">
+        {groups.map((g) => (
+          <FactCategoryCard key={g.category} category={g.category} facts={g.facts} />
+        ))}
+      </div>
+      <p className="mt-2.5 text-xs text-ink-soft leading-relaxed">{dc.factsNote}</p>
+    </section>
   );
 }
 

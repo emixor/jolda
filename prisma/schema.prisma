@@ -93,3 +93,74 @@ model PoolMember {
 
   @@index([poolId])
 }
+
+/// Загруженный файл: счёт PDF, фото упаковки, голосовое от поставщика,
+/// видео погрузки, Excel с ценами, презентация фабрики. Всё, что импортёр
+/// получает в мессенджере, теперь живёт в одном месте — с извлечённым текстом.
+model UploadFile {
+  id           String   @id @default(cuid())
+  filename     String // имя, как прислал пользователь
+  storedName   String   @unique // cuid + расширение на диске (db/uploads/)
+  mimeType     String
+  category     String // image | audio | video | pdf | word | excel | presentation | text | csv | other
+  sizeBytes    Int
+  status       String // stored | extracting | ready | failed
+  extractedText String? // полный текст (из слоёв PDF/XML или модели)
+  summaryRu    String? // краткое содержание на русском — для карточки и агента
+  pages        Int? // страницы/слайды/листы, если посчитаны
+  error        String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Сообщение сессии агента Жол: полный аудит-трейл. Вопросы, ответы,
+/// вызовы инструментов (args + результат) — всё append-only, как и остальной JOLDA.
+model AgentMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String // user | assistant | tool | system
+  content   String
+  toolName  String?
+  toolArgs  String? // JSON
+  toolResult String? // JSON
+  attachmentIds String? // JSON-массив id из UploadFile
+  createdAt DateTime @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+/// Отложенное действие записи: агент просит правку — человек подтверждает.
+/// Ни одно изменение данных не происходит без явного «да» в интерфейсе.
+model AgentAction {
+  id          String   @id @default(cuid())
+  sessionId   String
+  messageId   String?
+  toolName    String // update_shipment | opt_in_pool | report_queue
+  argsJson    String // JSON — что агент хочет сделать
+  previewJson String? // JSON — diff для карточки подтверждения
+  status      String // pending | approved | denied | executed | failed
+  executedAt  DateTime?
+  resultJson  String?
+  createdAt   DateTime @default(now())
+
+  @@index([sessionId])
+}
+
+/// Проверенный факт: курс, ставка пошлины, срок коридора. С источником
+/// и датой проверки — «Проверено: НБК РК, 12.11.2025» вместо «где-то слышал».
+model ReferenceFact {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  category    String // fx | duty | vat | corridor | fee | certificate | note
+  countryCode String? // KZ | UZ | CN | EAEU
+  labelRu     String
+  value       String
+  unit        String?
+  sourceName  String
+  sourceUrl   String
+  asOf        String // ISO-дата проверки
+  noteRu      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

@@ -49,6 +49,15 @@ import {
 import { ChevronDown, Sparkles, PenLine, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import { useUpload, AttachButton } from "./file-attach";
+import { getDocsCopy } from "@/copy/docs";
+import { getFilesCopy } from "@/copy/files";
+import {
+  draftFromExtractResponse,
+  invoiceTextFromUpload,
+  textForExtract,
+} from "@/lib/docs-client";
+import type { FileDetailDTO } from "@/lib/files/types";
 
 const CURRENCIES: CurrencyCode[] = ["CNY", "USD", "EUR", "UZS", "KZT"];
 const INCOTERMS: Array<{ id: Incoterm; gloss: string }> = [
@@ -70,6 +79,11 @@ export function Composer() {
   const [extractSource, setExtractSource] = React.useState<"fixture" | "local" | "model">("fixture");
   const [busy, setBusy] = React.useState(false);
   const [pendingStory, setPendingStory] = React.useState<string | null>(null);
+  // Файл поставщика: тот же путь извлечения, что и вставленное сообщение.
+  const dc = getDocsCopy(locale);
+  const fc = getFilesCopy(locale);
+  const { uploading, uploadFile } = useUpload();
+  const [fileBusy, setFileBusy] = React.useState(false);
 
   /** Смена истории с честным предупреждением, если есть ручные правки. */
   const switchStory = (id: string) => {
@@ -141,6 +155,92 @@ export function Composer() {
       parseLocally();
     } finally {
       setBusy(false);
+    }
+  };
+
+  /**
+   * Файл → текст → тот же путь, что вставленное сообщение: модель, а при
+   * пустом ответе или сбое — детерминированный парсер по тексту файла.
+   */
+  const extractFromText = async (text: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/ai/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: textForExtract(text) }),
+      });
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      const draft = draftFromExtractResponse(data);
+      if (Object.keys(draft).length > 0) {
+        applyDraft(draft, "model");
+        toast({
+          title: dc.composerFileParsed,
+          description: dc.composerFileParsedDesc,
+        });
+      } else {
+        const local = deterministicExtract(text);
+        applyDraft(local, "local");
+        toast({
+          title: Object.keys(local).length > 1 ? c.composer.parsed : c.composer.parsedFew,
+          description:
+            Object.keys(local).length > 1
+              ? `${c.composer.readLocally}: ${Object.keys(local).join(", ")}`
+              : "Проверьте поля руками — файл нестандартный.",
+        });
+      }
+    } catch {
+      const local = deterministicExtract(text);
+      applyDraft(local, "local");
+      toast({
+        title: c.composer.parsedFew,
+        description: "Сеть не ответила — поля заполнены локальным парсером по тексту файла.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Голосовое, фото счёта или PDF: сервер читает файл, текст — в поле сообщения. */
+  const onSupplierFile = async (f: File) => {
+    setFileBusy(true);
+    try {
+      const uploaded = await uploadFile(f, locale);
+      if (!uploaded) {
+        toast({
+          title: dc.composerFileFailed,
+          description: dc.composerFileFailedDesc,
+          variant: "destructive",
+        });
+        return;
+      }
+      const res = await fetch(`/api/files/${uploaded.id}`);
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      const outcome = invoiceTextFromUpload(data.file as FileDetailDTO);
+      if (!outcome.ok) {
+        toast({
+          title: outcome.reason === "failed" ? dc.composerFileFailed : dc.composerFileNoText,
+          description:
+            outcome.reason === "failed"
+              ? (data.file as FileDetailDTO).error ?? dc.composerFileFailedDesc
+              : dc.composerFileNoTextDesc,
+          variant: "destructive",
+        });
+        return;
+      }
+      // Текст файла — в то же поле, что и вставленное сообщение: видно и правится.
+      setMessageText(outcome.text);
+      await extractFromText(outcome.text);
+    } catch {
+      toast({
+        title: dc.composerFileFailed,
+        description: dc.composerFileFailedDesc,
+        variant: "destructive",
+      });
+    } finally {
+      setFileBusy(false);
     }
   };
 
@@ -228,6 +328,17 @@ export function Composer() {
             className="bg-background border-input min-h-24 text-sm leading-relaxed"
             placeholder={c.composer.hint}
           />
+          {/* Файл вместо сообщения: голосовое, фото счёта, PDF — Жол прочитает */}
+          <div className="flex flex-wrap items-center gap-2">
+            <AttachButton
+              onFile={onSupplierFile}
+              disabled={busy || uploading || fileBusy}
+              locale={locale}
+            />
+            <p className="text-xs text-ink-soft leading-snug min-w-0">
+              {uploading || fileBusy ? fc.readingFile : dc.composerAttachLabel}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p className="text-xs text-ink-soft leading-snug min-w-0">{c.composer.hint}</p>
             <p className="text-xs text-ink-soft shrink-0">

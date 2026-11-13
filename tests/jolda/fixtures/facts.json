@@ -1,0 +1,29 @@
+{
+  "asOf": "2026-11-09",
+  "facts": [
+    {
+      "key": "fx-cny-fixture",
+      "category": "fx",
+      "countryCode": "KZ",
+      "labelRu": "Курс юаня",
+      "value": "64",
+      "unit": " ₸/CNY",
+      "sourceName": "НБК РК (фикстура)",
+      "sourceUrl": "https://nationalbank.kz",
+      "asOf": "2026-11-08",
+      "noteRu": "Фикстура для тестов агента"
+    },
+    {
+      "key": "duty-hoodie-fixture",
+      "category": "duty",
+      "countryCode": "EAEU",
+      "labelRu": "Пошлина на трикотаж",
+      "value": "15%, но не менее 2,25 €/кг",
+      "unit": "",
+      "sourceName": "Решение Совета ЕЭК № 110 (фикстура)",
+      "sourceUrl": "https://docs.eaeunion.org",
+      "asOf": "2026-11-01",
+      "noteRu": "Окно ставки: 01.11.2026–30.09.2027"
+    }
+  ]
+}

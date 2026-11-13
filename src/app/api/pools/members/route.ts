@@ -19,7 +19,15 @@ const memberActionSchema = z.object({
 /** POST /api/pools/members — { memberId, action }. */
 export async function POST(req: NextRequest) {
   try {
-    const parsed = memberActionSchema.safeParse(await req.json());
+    // Битый JSON — это 400, а не 500: валидационный слой не должен
+    // отличаться от соседних маршрутов (жюри стучится и кривым curl'ом).
+    let raw: unknown;
+    try {
+      raw = await req.json();
+    } catch {
+      return NextResponse.json({ ok: false, error: "bad json" }, { status: 400 });
+    }
+    const parsed = memberActionSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
         { ok: false, error: "bad payload", issues: parsed.error.issues.slice(0, 5) },

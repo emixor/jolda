@@ -72,9 +72,9 @@ export function DriverCard({
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => setOpen(true)}
-            className="h-11 bg-ink text-paper hover:bg-ink/90 text-[13px] font-semibold"
+            className="h-11 bg-ink text-paper hover:bg-ink/90 text-[13px] font-semibold max-[380px]:h-auto max-[380px]:whitespace-normal max-[380px]:py-2 max-[380px]:leading-snug"
           >
-            <Truck className="size-4" /> {c.driver.open} · {handoff.postName}
+            <Truck className="size-4 shrink-0" /> {c.driver.open} · {handoff.postName}
           </Button>
           <Button
             variant="outline"

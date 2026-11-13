@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   allowedDevOrigins: ["*.space-z.ai"],
+  // Плавающая кнопка dev-индикатора Next.js на мобильном наезжала на микрофон
+  // чата Жол. В проде её нет; убираем и в dev — демо показывают на dev-сервере.
+  devIndicators: false,
 };
 
 export default nextConfig;

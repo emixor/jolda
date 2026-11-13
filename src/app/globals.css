@@ -192,8 +192,10 @@
 /* Тихая полоска источника */
 .source-chip {
   font-size: 0.72rem;
-  color: var(--ink-soft);
-  border-bottom: 1px dotted var(--ink-soft);
+  /* Контраст не ниже 4.5:1: источник — главный аргумент доверия,
+     полупривидный серый убивал читаемость (замечено визуальным аудитом). */
+  color: color-mix(in srgb, var(--ink) 78%, var(--paper));
+  border-bottom: 1px dotted color-mix(in srgb, var(--ink) 55%, var(--paper));
   cursor: help;
   white-space: nowrap;
 }

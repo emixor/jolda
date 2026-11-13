@@ -100,18 +100,59 @@ export function MetricRow({
  * Тихий чип источника рядом с числом. UNVERIFIED — серый штрихованный
  * бейдж. Клик — провенанс: значение, дата, ссылка, статус.
  * Поиск правила — по ВНУТРЕННЕМУ id («kz.vat.standard»), ключи реестра — camelCase.
+ *
+ * external — источник ВНЕ реестра правил (проверенные факты API): имя, URL
+ * и дата проверки. Тогда реестр не трогаем: чип открывает поповер со ссылкой.
  */
 export function SourceChip({
   ruleId,
   text,
   className,
+  external,
 }: {
-  ruleId: RuleId | string;
+  ruleId?: RuleId | string;
   text?: string;
   className?: string;
+  external?: { name: string; url: string; date: string };
 }) {
   const locale = useJolda((s) => s.locale);
   const c = getCopy(locale);
+
+  if (external) {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn("source-chip", className)}
+            aria-label={`${c.sources.sourceWord}: ${external.name}. ${c.sources.verifiedOn} ${external.date}`}
+          >
+            {text ?? external.name.split(",")[0]}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          className="w-80 bg-card text-card-foreground border-line shadow-lg rounded-jolda text-[13px] leading-relaxed"
+        >
+          <p className="font-semibold text-sm">{external.name}</p>
+          <p className="mt-1 text-muted-foreground">
+            {c.sources.verifiedOn} {external.date}
+          </p>
+          <p className="mt-2 break-all">
+            <a
+              href={external.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-dotted underline-offset-2"
+            >
+              {external.url}
+            </a>
+          </p>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   const rule = Object.values(RULES).find((r) => r.id === ruleId);
   const source = rule ? getSource(rule.sourceId) : undefined;
   if (!rule || !source) return null;

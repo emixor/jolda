@@ -62,6 +62,9 @@ download/
 dev.log
 server.log
 db/*.db
+# JOLDA: байты пользователей из конвейера загрузок — не часть репозитория
+db/uploads/*
+!db/uploads/.gitkeep
 engine-check.tmp.ts
 .zscripts/dev.pid
 tests/*.sh
